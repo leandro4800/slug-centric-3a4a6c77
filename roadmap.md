@@ -87,3 +87,8 @@
 - [x] Página pública /site/apresentacao com 12 slides, notas, visão geral, link por slide, tela cheia e PDF.
 - [x] Ajustar a narrativa para abrir a conversa, sem modelo de parceria fechado.
 - [x] Três testes de navegação aprovados; navegador confirmou atualização, visão geral, notas, tela cheia, deslizar no celular e impressão de 12 slides; build OK.
+
+## Site institucional para parceiros
+- [x] Substituir a apresentação em slides por página com rolagem, funcionamento, recursos e caminhos de expansão; sem parceria fechada.
+- [x] Texto legível no celular e zoom permitido apenas nesta página.
+- [x] Navegador confirmou texto de abertura com 18px no celular 384×694, rolagem e links das seções, ausência de corte lateral e leitura no computador; zoom permitido na página e compilação OK.

@@ -1,98 +1,59 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Copy, Grid2X2, Maximize, Minimize, StickyNote, Printer, Presentation, X } from 'lucide-react';
+import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight, Check, Copy, Dumbbell, Utensils, Swords, Activity, ChartNoAxesCombined, Users, Sparkles, Video, Fingerprint, MessageCircle, TrendingUp, Layers } from 'lucide-react';
 import { toast } from 'sonner';
-import { partnerSlides, deckIndex, moveDeck } from '@/lib/partner-deck';
-import PartnerSlide from '@/components/presentation/PartnerSlide';
-import { ScaledSlide } from '@/components/presentation/SlideLayout';
+
+const segments = [
+  { icon: Dumbbell, title: 'Personal e coaches', body: 'Prescrição de treinos, vídeos de exercícios, registro de séries e acompanhamento da evolução de cada aluno.' },
+  { icon: Utensils, title: 'Nutricionistas', body: 'Dietas organizadas em refeições, acompanhamento corporal e check-ins para reunir informações da rotina do aluno.' },
+  { icon: Swords, title: 'Centros de lutas', body: 'CT Virtual com modalidades, níveis e aulas em vídeo, além de treinos organizados por luta.' },
+  { icon: Activity, title: 'Boxes de CrossFit', body: 'Programação de WODs por turma, cronômetro, registro de resultados, rankings e acompanhamento de recordes.' },
+];
+const features = [
+  { icon: Dumbbell, title: 'Treino que acompanha a execução', body: 'O profissional monta o treino. O aluno acessa os exercícios, consulta os vídeos e registra cargas e repetições. O histórico ajuda a entender o que foi realizado, não apenas o que foi prescrito.' },
+  { icon: Utensils, title: 'Nutrição no dia a dia', body: 'As dietas ficam organizadas no app do coach, com refeições e informações nutricionais. O acompanhamento corporal reúne medidas, peso e fotos registrados pelo aluno.' },
+  { icon: ChartNoAxesCombined, title: 'Evolução visível', body: 'Check-ins, fotos, medidas e histórico de cargas ajudam o aluno e o profissional a acompanhar a trajetória. O painel do atleta reúne métricas e evolução em uma visão própria.' },
+  { icon: MessageCircle, title: 'Comunidade e relacionamento', body: 'Feed, stories e mensagens diretas conectam os participantes do ambiente do profissional. O Direct também permite áudio e respostas a stories.' },
+  { icon: Video, title: 'Conteúdo do profissional', body: 'Vídeos de exercícios e aulas levam a orientação para dentro da experiência digital. Nas lutas, o conteúdo pode ser organizado por modalidade e nível.' },
+  { icon: Fingerprint, title: 'Uma experiência com identidade', body: 'Logo, cores e ambiente refletem a marca do profissional. A plataforma oferece uma base comum de recursos, com experiências específicas para cada segmento.' },
+];
+const expansion = [
+  { title: 'Escolher onde começar', body: 'Identificar o segmento e o perfil de profissional com maior aderência. A consultoria pode contribuir com seu conhecimento dos clientes e das necessidades de cada mercado.' },
+  { title: 'Construir uma proposta clara', body: 'Relacionar os recursos da plataforma aos problemas reais do profissional: organização, presença da marca, acompanhamento dos alunos e leitura do negócio.' },
+  { title: 'Validar com uma experiência inicial', body: 'Apresentar o produto a um grupo definido em conjunto, acompanhar a configuração e observar o uso. O formato e o prazo dessa experiência serão combinados.' },
+  { title: 'Aprender antes de ampliar', body: 'Avaliar oportunidades qualificadas, adesão, satisfação e continuidade. Usar o aprendizado para ajustar a abordagem e decidir quais canais ou segmentos explorar depois.' },
+];
+
 export default function ApresentacaoParceria() {
-  const [params, setParams] = useSearchParams();
-  const index = deckIndex(params.get('slide'));
-  const print = params.has('print');
-  const presenter = params.has('presenter');
-  const [grid, setGrid] = useState(false);
-  const [notes, setNotes] = useState(false);
-  const [presenting, setPresenting] = useState(false);
-  const [cursor, setCursor] = useState(true);
-  const channel = useRef<BroadcastChannel>();
-  const touch = useRef<{ x: number; y: number }>();
-  const [seconds, setSeconds] = useState(0);
-  const go = useCallback((value: number) => {
-    const next = moveDeck(value, 0);
-    setParams(previous => { const p = new URLSearchParams(previous); p.set('slide', String(next + 1)); return p; }, { replace: true });
-    if (!presenter) channel.current?.postMessage(next);
-  }, [setParams, presenter]);
   useEffect(() => {
-    const old = document.title;
-    document.title = `${index + 1}/${partnerSlides.length} — ${partnerSlides[index].title}`;
-    return () => { document.title = old; };
-  }, [index]);
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
-    const c = new BroadcastChannel('alpha-partner-deck'); channel.current = c;
-    if (presenter) c.onmessage = e => { if (Number.isInteger(e.data)) go(e.data); };
-    return () => c.close();
-  }, [presenter, go]);
-  useEffect(() => {
-    if (!presenter) return;
-    const start = Date.now();
-    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => window.clearInterval(timer);
-  }, [presenter]);
-  useEffect(() => {
-    if (!print) return;
-    const frame = requestAnimationFrame(() => { void document.fonts.ready.then(() => window.print()); });
-    return () => cancelAnimationFrame(frame);
-  }, [print]);
-  useEffect(() => {
-    const onFull = () => setPresenting(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFull);
-    return () => document.removeEventListener('fullscreenchange', onFull);
+    const title = document.title;
+    document.title = 'Alpha Coach — Plataforma, conteúdo e expansão';
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const previous = viewport?.content;
+    if (viewport) viewport.content = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+    return () => { document.title = title; if (viewport && previous !== undefined) viewport.content = previous; };
   }, []);
-  useEffect(() => {
-    if (!presenting) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const onMove = () => { setCursor(true); clearTimeout(timer); timer = setTimeout(() => setCursor(false), 2500); };
-    onMove(); window.addEventListener('pointermove', onMove);
-    return () => { clearTimeout(timer); window.removeEventListener('pointermove', onMove); setCursor(true); };
-  }, [presenting]);
-  const fullscreen = useCallback(async () => {
-    try { if (document.fullscreenElement) await document.exitFullscreen(); else { setGrid(false); await document.documentElement.requestFullscreen(); } }
-    catch { toast.error('Não foi possível abrir a tela cheia neste navegador.'); }
-  }, []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input, textarea, [contenteditable="true"]')) return;
-      if (['ArrowRight', ' ', 'ArrowLeft', 'F5'].includes(e.key)) e.preventDefault();
-      if (e.key === 'ArrowRight' || e.key === ' ') go(index + 1);
-      if (e.key === 'ArrowLeft') go(index - 1);
-      if (e.key.toLowerCase() === 'g') setGrid(v => !v);
-      if (e.key === 'F5') void fullscreen();
-      if (e.key === 'Escape') { setGrid(false); setNotes(false); }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [index, go, fullscreen]);
-  const openMode = (mode: string) => { const p = new URLSearchParams(); p.set(mode, '1'); p.set('slide', String(index + 1)); window.open(`${window.location.pathname}?${p}`, '_blank', 'noopener,noreferrer'); };
   const copy = async () => {
-    try { const u = new URL(window.location.href); u.search = `?slide=${index + 1}`; await navigator.clipboard.writeText(u.toString()); toast.success('Link da apresentação copiado.'); }
-    catch { toast.error('Não foi possível copiar. Copie o endereço do navegador.'); }
+    try { await navigator.clipboard.writeText(`${window.location.origin}/site/apresentacao`); toast.success('Link da página copiado.'); }
+    catch { toast.error('Não foi possível copiar. Use o endereço do navegador.'); }
   };
-  if (print) return <div className="partner-deck deck-print">{partnerSlides.map((_, i) => <div className="slide-print-page" key={i}><PartnerSlide index={i} /></div>)}</div>;
-  return <div className={`partner-deck ${presenting ? 'deck-presenting' : ''}`} style={{ cursor: presenting && !cursor ? 'none' : undefined }}>
-    {!presenting && <header className="deck-toolbar"><div className="deck-brand">ALPHA<span>COACH</span><small>APRESENTAÇÃO DE PARCERIA</small></div><nav aria-label="Ferramentas da apresentação">
-      <button onClick={() => setGrid(v => !v)} aria-label="Visão geral" aria-pressed={grid}><Grid2X2 size={18} /><span>Visão geral</span></button>
-      <button onClick={() => setNotes(v => !v)} aria-label="Notas" aria-pressed={notes}><StickyNote size={18} /><span>Notas</span></button>
-      <button onClick={copy} aria-label="Copiar link"><Copy size={18} /><span>Copiar link</span></button>
-      <button onClick={() => openMode('print')} aria-label="Exportar PDF"><Printer size={18} /><span>Exportar PDF</span></button>
-      <button onClick={() => openMode('presenter')} aria-label="Abrir visão do apresentador"><Presentation size={18} /></button>
-      <button className="deck-primary" onClick={fullscreen} aria-label="Apresentar"><Maximize size={18} /><span>Apresentar</span></button>
-    </nav></header>}
-    {grid ? <main className="deck-overview" aria-label="Visão geral dos slides">{partnerSlides.map((slide, i) => <button key={i} aria-label={`Abrir slide ${i + 1}: ${slide.title}`} onClick={() => { go(i); setGrid(false); }}><div className="deck-thumbnail"><ScaledSlide><PartnerSlide index={i} /></ScaledSlide></div><div className="deck-thumb-label"><span>{String(i + 1).padStart(2, '0')}</span>{slide.kicker}</div></button>)}</main> : <main className={`deck-workspace ${presenter ? 'deck-presenter' : ''}`}>
-      <div className="deck-stage" aria-label="Slide atual" onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!touch.current) return; const dx = e.changedTouches[0].clientX - touch.current.x; const dy = e.changedTouches[0].clientY - touch.current.y; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(index + (dx < 0 ? 1 : -1)); touch.current = undefined; }}><ScaledSlide><PartnerSlide index={index} /></ScaledSlide></div>
-      {presenter && <aside className="deck-presenter-panel"><p>Tempo de apresentação: {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</p><h2>Próximo slide</h2><div className="deck-thumbnail"><ScaledSlide><PartnerSlide index={Math.min(index + 1, partnerSlides.length - 1)} /></ScaledSlide></div><h2>Notas do apresentador</h2><p>{partnerSlides[index].notes}</p></aside>}
-    </main>}
-    {!grid && <footer className={`deck-navigation ${presenting && !cursor ? 'deck-hidden' : ''}`}><span className="deck-nav-hint">{presenting ? 'Use as setas ou deslize para navegar' : 'Uma parceria para ampliar o alcance da marca'}</span><div><button onClick={() => go(index - 1)} disabled={index === 0} aria-label="Slide anterior"><ArrowLeft size={20} /></button><span aria-live="polite">{String(index + 1).padStart(2, '0')} <span className="deck-counter-total">/ {partnerSlides.length}</span></span><button onClick={() => go(index + 1)} disabled={index === partnerSlides.length - 1} aria-label="Próximo slide"><ArrowRight size={20} /></button>{presenting && <button onClick={fullscreen} aria-label="Sair da tela cheia"><Minimize size={20} /></button>}</div></footer>}
-    {notes && !presenting && <aside className="deck-notes"><button onClick={() => setNotes(false)} aria-label="Fechar notas"><X size={18} /></button><h2>Notas do apresentador · Slide {index + 1}</h2><p>{partnerSlides[index].notes}</p></aside>}
+  return <div className="partner-site">
+    <header className="ps-header"><a href="#inicio" className="ps-logo" aria-label="Alpha Coach — início">ALPHA<span>COACH</span></a><nav aria-label="Seções da apresentação"><a href="#plataforma">A plataforma</a><a href="#conteudo">Recursos</a><a href="#expansao">Expansão</a></nav><button className="ps-share" onClick={copy}><Copy size={17} />Compartilhar</button></header>
+    <main>
+      <section id="inicio" className="ps-hero ps-container">
+        <div><p className="ps-eyebrow">TECNOLOGIA + ACOMPANHAMENTO + GESTÃO</p><h1>Uma plataforma.<br />Muitas formas de <em>crescer.</em></h1><p className="ps-lead">A Alpha Coach conecta o trabalho do profissional à rotina do aluno. Treino, nutrição, conteúdo e gestão em um ambiente com a identidade de quem acompanha.</p><a className="ps-cta" href="#plataforma">Conheça a plataforma <ArrowRight size={20} /></a><p className="ps-hero-note">Uma apresentação para explorar novas conexões e caminhos de expansão.</p></div>
+        <aside className="ps-ecosystem" aria-label="Como a plataforma conecta profissional e aluno"><span className="ps-eyebrow">UM ECOSSISTEMA CONECTADO</span><div className="ps-eco-row"><Users /><div><h2>O profissional orienta</h2><p>Prescrição, conteúdo e acompanhamento.</p></div></div><div className="ps-eco-bridge"><Layers /><span>ALPHA COACH</span><span>Marca · Gestão · Evolução</span></div><div className="ps-eco-row"><Activity /><div><h2>O aluno participa</h2><p>Executa, registra e acompanha sua trajetória.</p></div></div><p className="ps-eco-note">A tecnologia organiza. A relação continua humana.</p></aside>
+      </section>
+      <div className="ps-segment-strip"><div className="ps-container"><span>PERSONAL & COACHES</span><span>NUTRICIONISTAS</span><span>CENTROS DE LUTAS</span><span>BOXES DE CROSSFIT</span></div></div>
+      <section id="plataforma" className="ps-section ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">01 / A PLATAFORMA</p><h2>O trabalho do profissional,<br />conectado ao dia a dia do aluno.</h2><p>A Alpha Coach é uma plataforma para profissionais de treinamento e nutrição, centros de lutas e boxes de CrossFit. Ela reúne a entrega do serviço e o acompanhamento em um mesmo ambiente, sem tratar todos os segmentos como se fossem iguais.</p></div><div className="ps-grid ps-grid-four">{segments.map(({ icon: Icon, title, body }) => <article className="ps-card" key={title}><Icon className="ps-icon" size={28} /><h3>{title}</h3><p>{body}</p></article>)}</div><p className="ps-footnote">Os recursos disponíveis variam conforme o segmento e a configuração do profissional.</p></section>
+      <section className="ps-section ps-section-alt"><div className="ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">02 / COMO FUNCIONA</p><h2>Da orientação ao acompanhamento.</h2><p>Uma jornada que aproxima o que foi planejado daquilo que o aluno realmente faz.</p></div><div className="ps-grid ps-grid-three">{[{ title: 'O profissional prepara', body: 'Organiza alunos, prescreve treinos e dietas e disponibiliza os conteúdos adequados ao seu segmento.' }, { title: 'O aluno usa o app', body: 'Consulta as orientações, registra o treino, faz check-ins e acessa os conteúdos no ambiente do profissional.' }, { title: 'O acompanhamento continua', body: 'O profissional consulta histórico e evolução para apoiar sua avaliação e orientar os próximos passos.' }].map((item, i) => <article className="ps-step" key={item.title}><span className="ps-step-number">0{i + 1}</span><h3>{item.title}</h3><p>{item.body}</p></article>)}</div></div></section>
+      <section id="conteudo" className="ps-section ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">03 / CONTEÚDO E RECURSOS</p><h2>Uma experiência que vai<br />além da ficha de treino.</h2><p>Ferramentas para entregar orientação, registrar a rotina e manter o acompanhamento próximo.</p></div><div className="ps-grid ps-grid-three">{features.map(({ icon: Icon, title, body }) => <article className="ps-card" key={title}><Icon className="ps-icon" size={28} /><h3>{title}</h3><p>{body}</p></article>)}</div></section>
+      <section id="gestao" className="ps-section ps-section-alt"><div className="ps-container ps-split"><div className="ps-section-heading"><p className="ps-eyebrow">04 / GESTÃO DO NEGÓCIO</p><h2>Acompanhar alunos.<br />Entender o negócio.</h2><p>Além da prescrição e da evolução, o profissional tem uma área dedicada à gestão. O objetivo é reunir informações para apoiar decisões, sem prometer faturamento ou resultados.</p><div className="ps-callout"><TrendingUp size={26} /><p>Mais clareza para identificar onde dedicar atenção e quais perguntas fazer sobre o crescimento.</p></div></div><div className="ps-management">{[{ title: 'Receitas e relacionamento', body: 'Receita por período e produto, ticket médio, renovações e inadimplência.' }, { title: 'Despesas e resultado', body: 'Lançamentos avulsos, custos fixos, lucro, margem e ponto de equilíbrio.' }, { title: 'Indicadores de crescimento', body: 'Retenção, permanência, valor acumulado por aluno (LTV) e custo de aquisição (CAC).' }].map(item => <article key={item.title}><Check size={23} /><div><h3>{item.title}</h3><p>{item.body}</p></div></article>)}<p className="ps-footnote">Os indicadores dependem dos pagamentos, despesas e histórico registrados. Alunos gratuitos não entram nas métricas financeiras.</p></div></div></section>
+      <section className="ps-section ps-container ps-ai"><Sparkles className="ps-icon" size={34} /><div className="ps-section-heading"><p className="ps-eyebrow">05 / INTELIGÊNCIA APLICADA</p><h2>IA como apoio.<br />O profissional no comando.</h2><p>A plataforma conta com apoio à elaboração de treinos e dietas, perguntas sobre os dados do próprio negócio e um assistente com alertas e resumo para priorizar o acompanhamento.</p></div><div className="ps-ai-note"><Check size={22} /><p>A IA não substitui a avaliação profissional. O assistente não envia mensagens ao aluno por conta própria.</p></div></section>
+      <section id="expansao" className="ps-section ps-section-alt"><div className="ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">06 / CAMINHOS DE EXPANSÃO</p><h2>Crescer com direção.<br />Não apenas com alcance.</h2><p>A plataforma oferece diferentes frentes de atuação. Uma possível parceria com a consultoria pode ajudar a entender onde existe aderência e como apresentar a solução aos profissionais certos.</p><p>Os caminhos abaixo são propostas para discussão, não metas aprovadas ou garantias de mercado.</p></div><div className="ps-expansion-list">{expansion.map((item, i) => <article key={item.title}><span className="ps-step-number">0{i + 1}</span><div><h3>{item.title}</h3><p>{item.body}</p></div><ArrowUpRight size={25} /></article>)}</div></div></section>
+      <section id="parceria" className="ps-section ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">07 / UMA CONVERSA ABERTA</p><h2>A consultoria traz visão.<br />A plataforma traz possibilidades.</h2><p>O papel do parceiro ainda será definido. Esta apresentação abre a conversa para conhecer a atuação da consultoria, identificar pontos de conexão e decidir se faz sentido construir algo em conjunto.</p></div><div className="ps-grid ps-grid-three">{[{ title: 'Entender o público', body: 'Quais profissionais a consultoria atende? Quais necessidades aparecem com mais frequência?' }, { title: 'Encontrar complementaridade', body: 'Onde tecnologia, orientação de negócio e relacionamento podem somar valor?' }, { title: 'Definir o próximo passo', body: 'Uma demonstração, uma experiência inicial ou um estudo conjunto de oportunidades.' }].map(item => <article className="ps-card" key={item.title}><h3>{item.title}</h3><p>{item.body}</p></article>)}</div><p className="ps-footnote">Sem modelo fechado de indicação, venda ou implantação. Remuneração, responsabilidades e condições comerciais ficam para alinhamento entre as partes.</p></section>
+      <section className="ps-closing ps-container"><p className="ps-eyebrow">MARCA · GESTÃO · EVOLUÇÃO</p><h2>O próximo movimento<br />pode começar com uma conversa.</h2><p>Conhecer a plataforma é o primeiro passo. Entender como ela pode se conectar à visão do parceiro é o próximo.</p><Link to="/site" className="ps-cta">Explorar a Alpha Coach <ArrowUpRight size={20} /></Link></section>
+    </main>
+    <footer className="ps-footer ps-container"><a href="#inicio" className="ps-logo">ALPHA<span>COACH</span></a><p>Apresentação institucional · Plataforma e possibilidades de expansão</p><a href="#inicio">Voltar ao início ↑</a></footer>
   </div>;
 }
