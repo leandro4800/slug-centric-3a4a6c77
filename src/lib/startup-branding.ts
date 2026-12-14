@@ -37,6 +37,16 @@ export const clearSessionTenantMemory = () => {
   try {
     localStorage.removeItem("last_tenant_slug");
     localStorage.removeItem(STARTUP_BRANDING_KEY);
+    Object.keys(localStorage)
+      .filter(
+        (key) =>
+          key.startsWith("site_tenant_") ||
+          key.startsWith("tenant_member:") ||
+          key.startsWith("subscription_guard:"),
+      )
+      .forEach((key) => localStorage.removeItem(key));
+    sessionStorage.removeItem("startup_navigation_memory_v1");
+    sessionStorage.removeItem("auth_roles_prefetch_v1");
   } catch {
     /* ignore */
   }

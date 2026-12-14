@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { useSiteTenant } from "@/hooks/use-site-tenant";
+import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 
 type Item = { to: string; label: string; icon: any; section?: string };
@@ -54,6 +55,7 @@ export const SiteAdminSidebar = () => {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { tenant } = useSiteTenant();
+  const { signOut: authSignOut } = useAuth();
   const [vertical, setVertical] = useState<string>("personal");
 
   useEffect(() => {
@@ -85,7 +87,7 @@ export const SiteAdminSidebar = () => {
   ];
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    await authSignOut();
     navigate("/site/login", { replace: true });
   };
 

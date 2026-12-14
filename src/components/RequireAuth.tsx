@@ -75,19 +75,25 @@ const withGuardTimeout = async <T,>(promise: PromiseLike<T>, fallback: T, label:
 };
 
 export const RequireAuth = ({ children, requireRole, checkTenant = false }: Props) => {
-  const { user, sessionReady, rolesReady, hasRole } = useAuth();
+  const { user, sessionReady, rolesReady, roles, hasRole } = useAuth();
   const { tenant, loading: brandingLoading } = useBranding();
   const location = useLocation();
   const { slug } = useParams();
   const [tenantMembership, setTenantMembership] = useState<boolean | null>(null);
   const [correctTenantPath, setCorrectTenantPath] = useState<string | null>(null);
 
+  const hasExplicitTenantRole = (role: "coach" | "aluno", tenantId: string) =>
+    roles.some((r) => r.role === role && r.tenant_id === tenantId);
+  const isTenantCoach = (tenantId: string, ownerUserId?: string | null) =>
+    (!!user && ownerUserId === user.id) || hasExplicitTenantRole("coach", tenantId);
+
   const needsRoles = Boolean(requireRole) || checkTenant;
   const brandingMatchesRoute = !checkTenant || !slug || tenant?.slug === slug;
+  const routeTenantMismatch = Boolean(checkTenant && user && !brandingLoading && slug && tenant?.slug && tenant.slug !== slug);
   const isLoading =
     !sessionReady ||
     (needsRoles && user && !rolesReady) ||
-    (checkTenant && (brandingLoading || !brandingMatchesRoute));
+    (checkTenant && !routeTenantMismatch && (brandingLoading || !brandingMatchesRoute));
 
   useEffect(() => {
     if (!checkTenant || !user || !tenant?.id || (slug && tenant.slug !== slug)) {
@@ -103,8 +109,8 @@ export const RequireAuth = ({ children, requireRole, checkTenant = false }: Prop
       try { return localStorage.getItem(cacheKey) === "1"; } catch { return false; }
     })();
 
-    const isOwnerOrStaff = hasRole("admin") || hasRole("coach", tenant.id);
-    const hasAlunoRole = hasRole("aluno", tenant.id);
+    const isOwnerOrStaff = isTenantCoach(tenant.id, tenant.owner_user_id);
+    const hasAlunoRole = hasExplicitTenantRole("aluno", tenant.id);
     if (isOwnerOrStaff || hasAlunoRole) {
       setTenantMembership(true);
       try { localStorage.setItem(cacheKey, "1"); } catch {}
@@ -146,7 +152,8 @@ export const RequireAuth = ({ children, requireRole, checkTenant = false }: Prop
         if (belongs) {
           setTenantMembership(true);
           try { localStorage.setItem(cacheKey, "1"); } catch {}
-        } else if (!cachedMember) {
+        } else {
+          try { localStorage.removeItem(cacheKey); } catch {}
           const { data: destinations, error: destinationError } = await supabase.rpc("get_my_app_destination");
           if (cancelled) return;
 
@@ -166,8 +173,11 @@ export const RequireAuth = ({ children, requireRole, checkTenant = false }: Prop
     })();
 
     return () => { cancelled = true; };
-  }, [checkTenant, user?.id, tenant?.id, tenant?.slug, hasRole, slug]);
+  }, [checkTenant, user?.id, tenant?.id, tenant?.slug, tenant?.owner_user_id, roles, slug]);
 
+  if (routeTenantMismatch && tenant?.slug) {
+    return <Navigate to={`/${tenant.slug}/app`} replace />;
+  }
 
   if (isLoading || (checkTenant && user && (!tenant?.id || tenantMembership === null))) {
     return (
@@ -192,7 +202,9 @@ export const RequireAuth = ({ children, requireRole, checkTenant = false }: Prop
   // Se requer um papel específico e não o possui
   const hasRequiredRole = requireRole
     ? checkTenant && tenant?.id && requireRole !== "admin"
-      ? hasRole("admin") || hasRole(requireRole, tenant.id) || (requireRole === "coach" && tenant.owner_user_id === user.id)
+      ? requireRole === "coach"
+        ? isTenantCoach(tenant.id, tenant.owner_user_id)
+        : hasExplicitTenantRole(requireRole, tenant.id)
       : hasRole(requireRole)
     : true;
 
@@ -224,8 +236,8 @@ export const RequireAuth = ({ children, requireRole, checkTenant = false }: Prop
 
   // Se deve verificar o tenant e o slug não condiz com o tenant do usuário
   if (checkTenant && slug && tenant) {
-    const isOwnerOrStaff = hasRole("admin") || hasRole("coach", tenant.id);
-    const isMember = isOwnerOrStaff || hasRole("aluno", tenant.id) || tenantMembership === true;
+    const isOwnerOrStaff = isTenantCoach(tenant.id, tenant.owner_user_id);
+    const isMember = isOwnerOrStaff || hasExplicitTenantRole("aluno", tenant.id) || tenantMembership === true;
 
     if (!isMember) {
       const isSpecialTestEmail = ["48mineiro@gmail.com", "executionmode48@gmail.com"].includes(user.email?.toLowerCase() || "");

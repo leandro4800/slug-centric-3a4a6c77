@@ -40,20 +40,19 @@ const mainItems = [
 const AlunoBottomNav = () => {
   const { slug } = useParams();
   const { tenant } = useBranding();
-  const { user, hasRole } = useAuth();
+  const { user, roles } = useAuth();
   const lastSlug =
     typeof window !== "undefined" ? localStorage.getItem("last_tenant_slug") : null;
   const tenantSlug = tenant?.slug || slug || lastSlug || "";
   const [isOpen, setIsOpen] = useState(false);
 
-  // Coach do tenant atual (dono ou role coach/admin) — mesmo critério usado
+  // Coach do tenant atual (dono ou role coach explícita) — mesmo critério usado
   // pelo RequireAuth que protege a rota /:slug/admin/aparencia.
   const isCoachOfTenant =
     !!tenant &&
     !!user &&
-    (hasRole("admin") ||
-      hasRole("coach", tenant.id) ||
-      tenant.owner_user_id === user.id);
+    (tenant.owner_user_id === user.id ||
+      roles.some((r) => r.role === "coach" && r.tenant_id === tenant.id));
 
   const moreItems = [
     { label: "Meu Perfil", icon: User, to: "perfil" },

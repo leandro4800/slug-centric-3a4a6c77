@@ -122,6 +122,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { data: sub } = supabase.auth.onAuthStateChange((event, sess) => {
       if (event === "SIGNED_OUT") {
         clearSplashMarks();
+        clearSessionTenantMemory();
         applySession(null);
         return;
       }

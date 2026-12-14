@@ -38,7 +38,6 @@ export const SiteTenantProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!user) { setTenant(null); setAccessBlocked(false); setBlockReason(null); setLoading(false); return; }
     let cancelled = false;
-    const cacheKey = `site_tenant_${user.id}`;
 
     const isAuthError = (err: { message?: string; code?: string } | null) => {
       if (!err) return false;
@@ -67,11 +66,15 @@ export const SiteTenantProvider = ({ children }: { children: ReactNode }) => {
     (async () => {
       setLoading(true);
       setError(null);
+      setTenant(null);
+      setAccessBlocked(false);
+      setBlockReason(null);
 
-      // Enquanto carrega, usa o último tenant conhecido para não mostrar "acesso restrito".
+      // Remove qualquer cache antigo de painel em localStorage para nunca abrir o painel de outro coach.
       try {
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) setTenant(JSON.parse(cached) as SiteTenant);
+        Object.keys(localStorage)
+          .filter((key) => key.startsWith("site_tenant_"))
+          .forEach((key) => localStorage.removeItem(key));
       } catch { /* ignore */ }
 
       // Retry com backoff: uma falha de rede não pode virar "acesso restrito".
@@ -90,10 +93,6 @@ export const SiteTenantProvider = ({ children }: { children: ReactNode }) => {
         if (!err) {
           const t = (data as SiteTenant | null) ?? null;
           setTenant(t);
-          try {
-            if (t) localStorage.setItem(cacheKey, JSON.stringify(t));
-            else localStorage.removeItem(cacheKey);
-          } catch { /* ignore */ }
           if (t) {
             const { blocked, reason } = await checkAccess(t);
             if (cancelled) return;
@@ -117,7 +116,7 @@ export const SiteTenantProvider = ({ children }: { children: ReactNode }) => {
             i = -1;
             continue;
           }
-          console.warn("[SiteTenant] Refresh falhou; mantém cache e não desloga.", refreshErr?.message);
+          console.warn("[SiteTenant] Refresh falhou.", refreshErr?.message);
           if (i === delays.length - 1) {
             setError(err.message);
             setLoading(false);

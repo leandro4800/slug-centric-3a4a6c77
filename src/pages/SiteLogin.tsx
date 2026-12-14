@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/Logo";
 import { Loader2, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
+import { clearSessionTenantMemory } from "@/lib/startup-branding";
+import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase-env";
 
 /**
  * Login exclusivo do SITE (alpha-coach.app/site).
@@ -14,7 +18,6 @@ import { toast } from "sonner";
  * Alunos não devem usar este painel — eles entram pelo aplicativo.
  */
 const SiteLogin = () => {
-  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -30,8 +33,12 @@ const SiteLogin = () => {
     e.preventDefault();
     setLoading(true);
 
+    // Encerra qualquer sessão anterior e limpa caches de tenant/painel antes de autenticar.
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    clearSessionTenantMemory();
+
     const { data: signInData, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password,
     });
 
@@ -42,7 +49,8 @@ const SiteLogin = () => {
     }
 
     const userId = signInData?.user?.id;
-    if (!userId) {
+    const accessToken = signInData?.session?.access_token;
+    if (!userId || !accessToken) {
       setLoading(false);
       toast.error("Não foi possível autenticar.");
       return;
@@ -50,9 +58,14 @@ const SiteLogin = () => {
 
     // Se há redirect explícito (ex: continuar fluxo /seja-coach), respeita.
     if (redirectTo && redirectTo.startsWith("/")) {
-      navigate(redirectTo, { replace: true });
+      window.location.replace(redirectTo);
       return;
     }
+
+    const loginClient = createClient<Database>(getSupabaseUrl(), getSupabaseAnonKey(), {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
 
     // Verifica se é dono de algum tenant (coach) — com retry para não
     // derrubar o coach por uma falha momentânea de rede.
@@ -61,7 +74,7 @@ const SiteLogin = () => {
     const delays = [0, 700, 1500];
     for (let i = 0; i < delays.length; i++) {
       if (delays[i]) await new Promise((r) => setTimeout(r, delays[i]));
-      const { data, error: err } = await supabase
+      const { data, error: err } = await loginClient
         .from("tenants")
         .select("slug")
         .eq("owner_user_id", userId)
@@ -79,19 +92,20 @@ const SiteLogin = () => {
     setLoading(false);
 
     if (ownedSlug) {
-      navigate(`/site/admin/dashboard`, { replace: true });
+      window.location.replace(`/site/admin/dashboard`);
       return;
     }
 
     if (lookupFailed) {
       // Não desloga: pode ser instabilidade de rede. Deixa entrar no painel,
       // que também valida o acesso e oferece "tentar novamente".
-      navigate(`/site/admin/dashboard`, { replace: true });
+      window.location.replace(`/site/admin/dashboard`);
       return;
     }
 
     // Não é coach — desloga e orienta a usar o app
     await supabase.auth.signOut();
+    clearSessionTenantMemory();
     toast.error(
       "Este painel é exclusivo para coaches. Alunos devem entrar pelo aplicativo Alpha Coach."
     );
