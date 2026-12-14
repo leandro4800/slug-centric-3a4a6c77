@@ -92,3 +92,8 @@
 - [x] Substituir a apresentação em slides por página com rolagem, funcionamento, recursos e caminhos de expansão; sem parceria fechada.
 - [x] Texto legível no celular e zoom permitido apenas nesta página.
 - [x] Navegador confirmou texto de abertura com 18px no celular 384×694, rolagem e links das seções, ausência de corte lateral e leitura no computador; zoom permitido na página e compilação OK.
+
+## Repaginação da apresentação com Humanizer
+- [ ] Instalar e ativar a skill Humanizer enviada, após revisar seu conteúdo.
+- [ ] Reescrever os textos da apresentação com linguagem mais natural, preservando fatos e parceria em aberto.
+- [ ] Renovar o visual da página sem alterar as demais telas; conferir celular, computador, navegação e compartilhamento.
