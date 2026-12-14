@@ -20,6 +20,7 @@ export const SplashScreen = () => {
   const pathParts = pathname.split("/").filter(Boolean);
   const isPublicRoute =
     pathname === "/" ||
+    pathname === "/site/apresentacao" ||
     pathname === "/index" ||
     pathname === "/login" ||
     pathname === "/forgot-password" ||

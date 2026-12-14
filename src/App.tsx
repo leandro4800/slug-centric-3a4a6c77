@@ -45,6 +45,7 @@ import CompararEvolucao from "./pages/aluno/CompararEvolucao";
 import Clinica from "./pages/aluno/Clinica";
 import Comunidade from "./pages/aluno/Comunidade";
 import AnalisePostural from "./pages/aluno/AnalisePostural";
+const ApresentacaoParceria = lazy(() => import("./pages/ApresentacaoParceria"));
 const Perfil = lazy(() => import("./pages/aluno/Perfil"));
 import ControleCentral from "./pages/aluno/ControleCentral";
 import Parceiros from "./pages/aluno/Parceiros";
@@ -247,6 +248,7 @@ const App = () => (
             {/* Redirecionamentos de Raiz */}
              <Route path="/" element={<IndexRedirect />} />
              <Route path="/site" element={<Landing />} />
+             <Route path="/site/apresentacao" element={<Suspense fallback={<div className="min-h-screen bg-background" />}><ApresentacaoParceria /></Suspense>} />
              <Route path="/marketplace" element={<Navigate to="/" replace />} />
              <Route path="/atleta" element={<AtletaEntry />} />
 

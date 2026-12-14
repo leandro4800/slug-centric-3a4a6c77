@@ -82,3 +82,8 @@
 - [x] Séries registradas em todos os 639 treinos (nenhum treino vazio)
 - [x] Dieta publicada, peso semanal, avaliações e check-ins mensais, despesas demo e 3 alertas do assistente; app do aluno Lucas conferido (treino e dieta)
 - [ ] Conferir o painel com a conta do Nelson: Supabase externo, sem acesso à senha do coach
+
+## Apresentação institucional por link
+- [x] Página pública /site/apresentacao com 12 slides, notas, visão geral, link por slide, tela cheia e PDF.
+- [x] Ajustar a narrativa para abrir a conversa, sem modelo de parceria fechado.
+- [x] Três testes de navegação aprovados; navegador confirmou atualização, visão geral, notas, tela cheia, deslizar no celular e impressão de 12 slides; build OK.
