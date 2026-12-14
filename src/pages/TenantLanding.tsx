@@ -435,11 +435,7 @@ function TenantLandingContent() {
           .maybeSingle();
 
         setHasSubscription(!!sub);
-        const previewMode = searchParams.get("preview") !== null;
-        if (sub && !previewMode) {
-          navigate(`/${slug}/app`, { replace: true });
-          return;
-        }
+        // Quem já é aluno continua vendo o site: só entra no app se tocar em "Abrir o app".
       }
 
       const { data: p } = await supabase
@@ -517,8 +513,11 @@ function TenantLandingContent() {
   const hasBio = !!tenant.bio && cfg.secoes.sobre;
   const hasMetodo =
     cfg.metodo.ativo && !!(cfg.metodo.video_url || cfg.metodo.capa_url || cfg.metodo.titulo || cfg.metodo.texto);
-  const primaryAction = () => (iosBlocksPayments ? setVoucherOpen(true) : goTo("planos"));
-  const primaryLabel = iosBlocksPayments
+  const primaryAction = () =>
+    hasSubscription ? navigate(`/${slug}/app`) : iosBlocksPayments ? setVoucherOpen(true) : goTo("planos");
+  const primaryLabel = hasSubscription
+    ? "Abrir o app"
+    : iosBlocksPayments
     ? "Tenho código"
     : tenant.free_access
       ? "Entrar grátis"
@@ -563,8 +562,10 @@ function TenantLandingContent() {
   const defaultLinks: LandingLink[] = [
     mk(
       "planos",
-      iosBlocksPayments ? "Tenho código de acesso" : tenant.free_access ? "Entrar grátis" : `Quero ser aluno de ${nome}`,
-      iosBlocksPayments
+      hasSubscription ? "Abrir o app" : iosBlocksPayments ? "Tenho código de acesso" : tenant.free_access ? "Entrar grátis" : `Quero ser aluno de ${nome}`,
+      hasSubscription
+        ? "Você já é aluno: continue seu treino"
+        : iosBlocksPayments
         ? "Use o código enviado pelo seu coach"
         : tenant.free_access
           ? "Crie sua conta e libere o app agora"
