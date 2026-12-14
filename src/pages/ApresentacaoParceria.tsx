@@ -1,59 +1,399 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Check, Copy, Dumbbell, Utensils, Swords, Activity, ChartNoAxesCombined, Users, Sparkles, Video, Fingerprint, MessageCircle, TrendingUp, Layers } from 'lucide-react';
+import {
+  Activity,
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Check,
+  Copy,
+  Dumbbell,
+  Fingerprint,
+  Layers3,
+  MessageCircle,
+  Sparkles,
+  Swords,
+  TrendingUp,
+  Users,
+  Utensils,
+  Video,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 const segments = [
-  { icon: Dumbbell, title: 'Personal e coaches', body: 'Prescrição de treinos, vídeos de exercícios, registro de séries e acompanhamento da evolução de cada aluno.' },
-  { icon: Utensils, title: 'Nutricionistas', body: 'Dietas organizadas em refeições, acompanhamento corporal e check-ins para reunir informações da rotina do aluno.' },
-  { icon: Swords, title: 'Centros de lutas', body: 'CT Virtual com modalidades, níveis e aulas em vídeo, além de treinos organizados por luta.' },
-  { icon: Activity, title: 'Boxes de CrossFit', body: 'Programação de WODs por turma, cronômetro, registro de resultados, rankings e acompanhamento de recordes.' },
+  {
+    icon: Dumbbell,
+    number: '01',
+    title: 'Personal trainers e coaches',
+    body: 'O coach monta os treinos, anexa vídeos e acompanha as séries registradas por cada aluno. O histórico de cargas e as fotos de check-in ficam no mesmo lugar.',
+  },
+  {
+    icon: Utensils,
+    number: '02',
+    title: 'Nutricionistas',
+    body: 'As dietas são organizadas por refeição. Medidas, peso, fotos e check-ins ajudam o profissional a acompanhar a rotina entre uma consulta e outra.',
+  },
+  {
+    icon: Swords,
+    number: '03',
+    title: 'Centros de lutas',
+    body: 'O CT Virtual reúne aulas em vídeo por modalidade e nível. Os treinos também podem ser prescritos para cada luta que o aluno pratica.',
+  },
+  {
+    icon: Activity,
+    number: '04',
+    title: 'Boxes de CrossFit',
+    body: 'O box publica WODs por turma. O aluno registra resultados, usa o cronômetro e acompanha rankings e recordes no app.',
+  },
 ];
+
+const journey = [
+  {
+    title: 'O profissional prepara',
+    body: 'Cadastra alunos, monta treinos ou dietas e escolhe os conteúdos que cada pessoa pode acessar.',
+  },
+  {
+    title: 'O aluno coloca em prática',
+    body: 'Abre o app para seguir as orientações, registrar cargas e repetições, enviar check-ins e assistir às aulas.',
+  },
+  {
+    title: 'Os registros voltam ao painel',
+    body: 'O profissional consulta o histórico e a evolução antes de decidir o próximo ajuste no acompanhamento.',
+  },
+];
+
 const features = [
-  { icon: Dumbbell, title: 'Treino que acompanha a execução', body: 'O profissional monta o treino. O aluno acessa os exercícios, consulta os vídeos e registra cargas e repetições. O histórico ajuda a entender o que foi realizado, não apenas o que foi prescrito.' },
-  { icon: Utensils, title: 'Nutrição no dia a dia', body: 'As dietas ficam organizadas no app do coach, com refeições e informações nutricionais. O acompanhamento corporal reúne medidas, peso e fotos registrados pelo aluno.' },
-  { icon: ChartNoAxesCombined, title: 'Evolução visível', body: 'Check-ins, fotos, medidas e histórico de cargas ajudam o aluno e o profissional a acompanhar a trajetória. O painel do atleta reúne métricas e evolução em uma visão própria.' },
-  { icon: MessageCircle, title: 'Comunidade e relacionamento', body: 'Feed, stories e mensagens diretas conectam os participantes do ambiente do profissional. O Direct também permite áudio e respostas a stories.' },
-  { icon: Video, title: 'Conteúdo do profissional', body: 'Vídeos de exercícios e aulas levam a orientação para dentro da experiência digital. Nas lutas, o conteúdo pode ser organizado por modalidade e nível.' },
-  { icon: Fingerprint, title: 'Uma experiência com identidade', body: 'Logo, cores e ambiente refletem a marca do profissional. A plataforma oferece uma base comum de recursos, com experiências específicas para cada segmento.' },
+  {
+    icon: Dumbbell,
+    title: 'Treino',
+    body: 'Exercícios, vídeos, séries, cargas, repetições e descanso. O aluno registra o que fez e pode corrigir um valor digitado errado.',
+    className: 'ps-feature-wide',
+  },
+  {
+    icon: Utensils,
+    title: 'Nutrição',
+    body: 'Refeições e informações nutricionais ficam organizadas no app. O acompanhamento corporal reúne peso, medidas e fotos.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Evolução',
+    body: 'O painel do atleta reúne métricas de treino e evolução corporal. O coach consulta as mesmas informações no acompanhamento do aluno.',
+    className: 'ps-feature-half',
+  },
+  {
+    icon: MessageCircle,
+    title: 'Comunidade',
+    body: 'Feed, stories e mensagens diretas ficam dentro do ambiente do profissional. O Direct aceita áudio, reações e respostas a stories.',
+    className: 'ps-feature-half',
+  },
+  {
+    icon: Video,
+    title: 'Conteúdo em vídeo',
+    body: 'O profissional usa vídeos para orientar exercícios e aulas. Nos centros de lutas, as aulas podem ser separadas por modalidade e nível.',
+    className: 'ps-feature-wide',
+  },
+  {
+    icon: Fingerprint,
+    title: 'Marca do profissional',
+    body: 'Logo e cores deixam o ambiente com a identidade de cada negócio. Os recursos mudam conforme o segmento atendido.',
+  },
 ];
+
+const managementItems = [
+  'Receita por período e produto',
+  'Ticket médio e renovações',
+  'Inadimplência',
+  'Despesas avulsas e fixas',
+  'Lucro e margem',
+  'Ponto de equilíbrio',
+  'CAC e LTV',
+  'Retenção e permanência',
+];
+
 const expansion = [
-  { title: 'Escolher onde começar', body: 'Identificar o segmento e o perfil de profissional com maior aderência. A consultoria pode contribuir com seu conhecimento dos clientes e das necessidades de cada mercado.' },
-  { title: 'Construir uma proposta clara', body: 'Relacionar os recursos da plataforma aos problemas reais do profissional: organização, presença da marca, acompanhamento dos alunos e leitura do negócio.' },
-  { title: 'Validar com uma experiência inicial', body: 'Apresentar o produto a um grupo definido em conjunto, acompanhar a configuração e observar o uso. O formato e o prazo dessa experiência serão combinados.' },
-  { title: 'Aprender antes de ampliar', body: 'Avaliar oportunidades qualificadas, adesão, satisfação e continuidade. Usar o aprendizado para ajustar a abordagem e decidir quais canais ou segmentos explorar depois.' },
+  {
+    number: '01',
+    title: 'Escolher um recorte',
+    body: 'A consultoria pode indicar quais profissionais atende e quais dificuldades aparecem com mais frequência. Isso ajuda a escolher o primeiro segmento da apresentação.',
+  },
+  {
+    number: '02',
+    title: 'Mostrar o produto em uso',
+    body: 'Uma demonstração com situações reais facilita a conversa: montar um treino, acompanhar um aluno e consultar os números do negócio.',
+  },
+  {
+    number: '03',
+    title: 'Testar com um grupo inicial',
+    body: 'As partes podem combinar um grupo, um prazo e a forma de acompanhar a configuração e o uso da plataforma.',
+  },
+  {
+    number: '04',
+    title: 'Avaliar os próximos passos',
+    body: 'A adesão e o uso do produto ajudam a decidir se faz sentido ampliar a iniciativa ou ajustar a abordagem.',
+  },
 ];
 
 export default function ApresentacaoParceria() {
   useEffect(() => {
-    const title = document.title;
-    document.title = 'Alpha Coach — Plataforma, conteúdo e expansão';
+    const previousTitle = document.title;
+    document.title = 'Alpha Coach | Como a plataforma funciona';
     const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-    const previous = viewport?.content;
+    const previousViewport = viewport?.content;
     if (viewport) viewport.content = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
-    return () => { document.title = title; if (viewport && previous !== undefined) viewport.content = previous; };
+
+    return () => {
+      document.title = previousTitle;
+      if (viewport && previousViewport !== undefined) viewport.content = previousViewport;
+    };
   }, []);
+
   const copy = async () => {
-    try { await navigator.clipboard.writeText(`${window.location.origin}/site/apresentacao`); toast.success('Link da página copiado.'); }
-    catch { toast.error('Não foi possível copiar. Use o endereço do navegador.'); }
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/site/apresentacao`);
+      toast.success('Link da página copiado.');
+    } catch {
+      toast.error('Não foi possível copiar. Use o endereço do navegador.');
+    }
   };
-  return <div className="partner-site">
-    <header className="ps-header"><a href="#inicio" className="ps-logo" aria-label="Alpha Coach — início">ALPHA<span>COACH</span></a><nav aria-label="Seções da apresentação"><a href="#plataforma">A plataforma</a><a href="#conteudo">Recursos</a><a href="#expansao">Expansão</a></nav><button className="ps-share" onClick={copy}><Copy size={17} />Compartilhar</button></header>
-    <main>
-      <section id="inicio" className="ps-hero ps-container">
-        <div><p className="ps-eyebrow">TECNOLOGIA + ACOMPANHAMENTO + GESTÃO</p><h1>Uma plataforma.<br />Muitas formas de <em>crescer.</em></h1><p className="ps-lead">A Alpha Coach conecta o trabalho do profissional à rotina do aluno. Treino, nutrição, conteúdo e gestão em um ambiente com a identidade de quem acompanha.</p><a className="ps-cta" href="#plataforma">Conheça a plataforma <ArrowRight size={20} /></a><p className="ps-hero-note">Uma apresentação para explorar novas conexões e caminhos de expansão.</p></div>
-        <aside className="ps-ecosystem" aria-label="Como a plataforma conecta profissional e aluno"><span className="ps-eyebrow">UM ECOSSISTEMA CONECTADO</span><div className="ps-eco-row"><Users /><div><h2>O profissional orienta</h2><p>Prescrição, conteúdo e acompanhamento.</p></div></div><div className="ps-eco-bridge"><Layers /><span>ALPHA COACH</span><span>Marca · Gestão · Evolução</span></div><div className="ps-eco-row"><Activity /><div><h2>O aluno participa</h2><p>Executa, registra e acompanha sua trajetória.</p></div></div><p className="ps-eco-note">A tecnologia organiza. A relação continua humana.</p></aside>
-      </section>
-      <div className="ps-segment-strip"><div className="ps-container"><span>PERSONAL & COACHES</span><span>NUTRICIONISTAS</span><span>CENTROS DE LUTAS</span><span>BOXES DE CROSSFIT</span></div></div>
-      <section id="plataforma" className="ps-section ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">01 / A PLATAFORMA</p><h2>O trabalho do profissional,<br />conectado ao dia a dia do aluno.</h2><p>A Alpha Coach é uma plataforma para profissionais de treinamento e nutrição, centros de lutas e boxes de CrossFit. Ela reúne a entrega do serviço e o acompanhamento em um mesmo ambiente, sem tratar todos os segmentos como se fossem iguais.</p></div><div className="ps-grid ps-grid-four">{segments.map(({ icon: Icon, title, body }) => <article className="ps-card" key={title}><Icon className="ps-icon" size={28} /><h3>{title}</h3><p>{body}</p></article>)}</div><p className="ps-footnote">Os recursos disponíveis variam conforme o segmento e a configuração do profissional.</p></section>
-      <section className="ps-section ps-section-alt"><div className="ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">02 / COMO FUNCIONA</p><h2>Da orientação ao acompanhamento.</h2><p>Uma jornada que aproxima o que foi planejado daquilo que o aluno realmente faz.</p></div><div className="ps-grid ps-grid-three">{[{ title: 'O profissional prepara', body: 'Organiza alunos, prescreve treinos e dietas e disponibiliza os conteúdos adequados ao seu segmento.' }, { title: 'O aluno usa o app', body: 'Consulta as orientações, registra o treino, faz check-ins e acessa os conteúdos no ambiente do profissional.' }, { title: 'O acompanhamento continua', body: 'O profissional consulta histórico e evolução para apoiar sua avaliação e orientar os próximos passos.' }].map((item, i) => <article className="ps-step" key={item.title}><span className="ps-step-number">0{i + 1}</span><h3>{item.title}</h3><p>{item.body}</p></article>)}</div></div></section>
-      <section id="conteudo" className="ps-section ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">03 / CONTEÚDO E RECURSOS</p><h2>Uma experiência que vai<br />além da ficha de treino.</h2><p>Ferramentas para entregar orientação, registrar a rotina e manter o acompanhamento próximo.</p></div><div className="ps-grid ps-grid-three">{features.map(({ icon: Icon, title, body }) => <article className="ps-card" key={title}><Icon className="ps-icon" size={28} /><h3>{title}</h3><p>{body}</p></article>)}</div></section>
-      <section id="gestao" className="ps-section ps-section-alt"><div className="ps-container ps-split"><div className="ps-section-heading"><p className="ps-eyebrow">04 / GESTÃO DO NEGÓCIO</p><h2>Acompanhar alunos.<br />Entender o negócio.</h2><p>Além da prescrição e da evolução, o profissional tem uma área dedicada à gestão. O objetivo é reunir informações para apoiar decisões, sem prometer faturamento ou resultados.</p><div className="ps-callout"><TrendingUp size={26} /><p>Mais clareza para identificar onde dedicar atenção e quais perguntas fazer sobre o crescimento.</p></div></div><div className="ps-management">{[{ title: 'Receitas e relacionamento', body: 'Receita por período e produto, ticket médio, renovações e inadimplência.' }, { title: 'Despesas e resultado', body: 'Lançamentos avulsos, custos fixos, lucro, margem e ponto de equilíbrio.' }, { title: 'Indicadores de crescimento', body: 'Retenção, permanência, valor acumulado por aluno (LTV) e custo de aquisição (CAC).' }].map(item => <article key={item.title}><Check size={23} /><div><h3>{item.title}</h3><p>{item.body}</p></div></article>)}<p className="ps-footnote">Os indicadores dependem dos pagamentos, despesas e histórico registrados. Alunos gratuitos não entram nas métricas financeiras.</p></div></div></section>
-      <section className="ps-section ps-container ps-ai"><Sparkles className="ps-icon" size={34} /><div className="ps-section-heading"><p className="ps-eyebrow">05 / INTELIGÊNCIA APLICADA</p><h2>IA como apoio.<br />O profissional no comando.</h2><p>A plataforma conta com apoio à elaboração de treinos e dietas, perguntas sobre os dados do próprio negócio e um assistente com alertas e resumo para priorizar o acompanhamento.</p></div><div className="ps-ai-note"><Check size={22} /><p>A IA não substitui a avaliação profissional. O assistente não envia mensagens ao aluno por conta própria.</p></div></section>
-      <section id="expansao" className="ps-section ps-section-alt"><div className="ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">06 / CAMINHOS DE EXPANSÃO</p><h2>Crescer com direção.<br />Não apenas com alcance.</h2><p>A plataforma oferece diferentes frentes de atuação. Uma possível parceria com a consultoria pode ajudar a entender onde existe aderência e como apresentar a solução aos profissionais certos.</p><p>Os caminhos abaixo são propostas para discussão, não metas aprovadas ou garantias de mercado.</p></div><div className="ps-expansion-list">{expansion.map((item, i) => <article key={item.title}><span className="ps-step-number">0{i + 1}</span><div><h3>{item.title}</h3><p>{item.body}</p></div><ArrowUpRight size={25} /></article>)}</div></div></section>
-      <section id="parceria" className="ps-section ps-container"><div className="ps-section-heading"><p className="ps-eyebrow">07 / UMA CONVERSA ABERTA</p><h2>A consultoria traz visão.<br />A plataforma traz possibilidades.</h2><p>O papel do parceiro ainda será definido. Esta apresentação abre a conversa para conhecer a atuação da consultoria, identificar pontos de conexão e decidir se faz sentido construir algo em conjunto.</p></div><div className="ps-grid ps-grid-three">{[{ title: 'Entender o público', body: 'Quais profissionais a consultoria atende? Quais necessidades aparecem com mais frequência?' }, { title: 'Encontrar complementaridade', body: 'Onde tecnologia, orientação de negócio e relacionamento podem somar valor?' }, { title: 'Definir o próximo passo', body: 'Uma demonstração, uma experiência inicial ou um estudo conjunto de oportunidades.' }].map(item => <article className="ps-card" key={item.title}><h3>{item.title}</h3><p>{item.body}</p></article>)}</div><p className="ps-footnote">Sem modelo fechado de indicação, venda ou implantação. Remuneração, responsabilidades e condições comerciais ficam para alinhamento entre as partes.</p></section>
-      <section className="ps-closing ps-container"><p className="ps-eyebrow">MARCA · GESTÃO · EVOLUÇÃO</p><h2>O próximo movimento<br />pode começar com uma conversa.</h2><p>Conhecer a plataforma é o primeiro passo. Entender como ela pode se conectar à visão do parceiro é o próximo.</p><Link to="/site" className="ps-cta">Explorar a Alpha Coach <ArrowUpRight size={20} /></Link></section>
-    </main>
-    <footer className="ps-footer ps-container"><a href="#inicio" className="ps-logo">ALPHA<span>COACH</span></a><p>Apresentação institucional · Plataforma e possibilidades de expansão</p><a href="#inicio">Voltar ao início ↑</a></footer>
-  </div>;
+
+  return (
+    <div className="partner-site">
+      <header className="ps-header">
+        <div className="ps-header-inner">
+          <a href="#inicio" className="ps-logo" aria-label="Alpha Coach, voltar ao início">
+            ALPHA<span>COACH</span>
+          </a>
+          <nav aria-label="Seções da apresentação">
+            <a href="#plataforma">Para quem é</a>
+            <a href="#como-funciona">Como funciona</a>
+            <a href="#conteudo">Recursos</a>
+            <a href="#expansao">Expansão</a>
+          </nav>
+          <button type="button" className="ps-share" onClick={copy}>
+            <Copy size={16} aria-hidden="true" />
+            Copiar link
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section id="inicio" className="ps-hero">
+          <div className="ps-container ps-hero-grid">
+            <div className="ps-hero-copy">
+              <p className="ps-eyebrow">APRESENTAÇÃO INSTITUCIONAL</p>
+              <h1>A rotina do aluno e a gestão do profissional, no mesmo lugar.</h1>
+              <p className="ps-lead">
+                A Alpha Coach reúne treino, nutrição, conteúdo e acompanhamento em um app com a marca de cada profissional.
+              </p>
+              <div className="ps-hero-actions">
+                <a className="ps-cta" href="#como-funciona">
+                  Ver como funciona <ArrowRight size={20} aria-hidden="true" />
+                </a>
+                <a className="ps-text-link" href="#parceria">
+                  Conversar sobre parceria <ArrowUpRight size={18} aria-hidden="true" />
+                </a>
+              </div>
+              <p className="ps-hero-note">Para personal trainers, nutricionistas, centros de lutas e boxes de CrossFit.</p>
+            </div>
+
+            <aside className="ps-ecosystem" aria-label="O que o profissional e o aluno encontram na plataforma">
+              <div className="ps-ecosystem-head">
+                <span>ALPHA COACH</span>
+                <span>DOIS LADOS, UM HISTÓRICO</span>
+              </div>
+              <article className="ps-persona ps-persona-coach">
+                <div className="ps-persona-icon"><Users size={24} aria-hidden="true" /></div>
+                <p className="ps-persona-kicker">NO PAINEL DO PROFISSIONAL</p>
+                <h2>Planejar e acompanhar</h2>
+                <ul>
+                  <li>Alunos, treinos e dietas</li>
+                  <li>Evolução e conteúdos</li>
+                  <li>Receitas e despesas</li>
+                </ul>
+              </article>
+              <div className="ps-ecosystem-link" aria-hidden="true">
+                <span />
+                <ArrowDown size={20} />
+                <span />
+              </div>
+              <article className="ps-persona ps-persona-student">
+                <div className="ps-persona-icon"><Activity size={24} aria-hidden="true" /></div>
+                <p className="ps-persona-kicker">NO APP DO ALUNO</p>
+                <h2>Praticar e registrar</h2>
+                <ul>
+                  <li>Treino do dia e aulas</li>
+                  <li>Check-ins e fotos</li>
+                  <li>Comunidade e mensagens</li>
+                </ul>
+              </article>
+            </aside>
+          </div>
+        </section>
+
+        <div className="ps-segment-strip" aria-label="Segmentos atendidos">
+          <div className="ps-container">
+            <span>PERSONAL & COACHES</span>
+            <span>NUTRICIONISTAS</span>
+            <span>CENTROS DE LUTAS</span>
+            <span>BOXES DE CROSSFIT</span>
+          </div>
+        </div>
+
+        <section id="plataforma" className="ps-section ps-container">
+          <div className="ps-section-heading">
+            <p className="ps-eyebrow">01 / PARA QUEM É</p>
+            <h2>Cada segmento tem uma rotina diferente.</h2>
+            <p>
+              A plataforma adapta os recursos ao trabalho de cada profissional. Um box publica WODs por turma; um centro de lutas organiza conteúdos por modalidade. O personal e o nutricionista acompanham prescrições e check-ins.
+            </p>
+          </div>
+          <div className="ps-segment-grid">
+            {segments.map(({ icon: Icon, number, title, body }) => (
+              <article className="ps-segment-card" key={title}>
+                <div className="ps-card-topline">
+                  <Icon size={27} aria-hidden="true" />
+                  <span>{number}</span>
+                </div>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="como-funciona" className="ps-section ps-section-dark">
+          <div className="ps-container ps-journey-layout">
+            <div className="ps-section-heading">
+              <p className="ps-eyebrow">02 / COMO FUNCIONA</p>
+              <h2>O que foi orientado encontra o que foi realizado.</h2>
+              <p>
+                O aluno registra suas atividades no app. Essas informações voltam ao painel e ajudam o profissional no acompanhamento.
+              </p>
+            </div>
+            <div className="ps-journey">
+              {journey.map((item, index) => (
+                <article className="ps-journey-step" key={item.title}>
+                  <span className="ps-step-number">0{index + 1}</span>
+                  <div>
+                    <h3>{item.title}</h3>
+                    <p>{item.body}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="conteudo" className="ps-section ps-container">
+          <div className="ps-section-heading ps-heading-split">
+            <div>
+              <p className="ps-eyebrow">03 / RECURSOS</p>
+              <h2>O que entra no app.</h2>
+            </div>
+            <p>
+              Prescrição, execução, conteúdo e relacionamento ficam disponíveis conforme o segmento e a configuração de cada profissional.
+            </p>
+          </div>
+          <div className="ps-feature-grid">
+            {features.map(({ icon: Icon, title, body, className }) => (
+              <article className={`ps-feature-card ${className ?? ''}`} key={title}>
+                <Icon className="ps-icon" size={28} aria-hidden="true" />
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="gestao" className="ps-section ps-management-section">
+          <div className="ps-container ps-management-layout">
+            <div className="ps-section-heading">
+              <p className="ps-eyebrow">04 / GESTÃO</p>
+              <h2>O painel também mostra os números do negócio.</h2>
+              <p>
+                Receitas, despesas e histórico dos alunos alimentam os indicadores. O profissional pode consultar cobranças, lançar custos e acompanhar o resultado por período.
+              </p>
+              <div className="ps-callout">
+                <TrendingUp size={24} aria-hidden="true" />
+                <p>O assistente reúne alertas sobre alunos e pagamentos para ajudar o coach a decidir onde agir.</p>
+              </div>
+            </div>
+            <div className="ps-management-board">
+              <div className="ps-board-heading">
+                <Layers3 size={22} aria-hidden="true" />
+                <span>MEU NEGÓCIO</span>
+              </div>
+              <div className="ps-management-list">
+                {managementItems.map((item) => (
+                  <div key={item}><Check size={17} aria-hidden="true" />{item}</div>
+                ))}
+              </div>
+              <p className="ps-board-note">Alunos gratuitos ficam fora das métricas financeiras.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="ps-section ps-container ps-ai">
+          <div className="ps-ai-mark"><Sparkles size={30} aria-hidden="true" /></div>
+          <div className="ps-section-heading">
+            <p className="ps-eyebrow">05 / INTELIGÊNCIA ARTIFICIAL</p>
+            <h2>Ajuda para produzir e organizar. A decisão continua com o profissional.</h2>
+            <p>
+              A IA apoia a elaboração de treinos e dietas e responde perguntas sobre os dados do negócio. Ela não substitui a avaliação profissional, e o assistente não envia mensagens aos alunos por conta própria.
+            </p>
+          </div>
+        </section>
+
+        <section id="expansao" className="ps-section ps-section-tinted">
+          <div className="ps-container">
+            <div className="ps-section-heading ps-heading-split">
+              <div>
+                <p className="ps-eyebrow">06 / EXPANSÃO</p>
+                <h2>Uma parceria pode começar por um recorte.</h2>
+              </div>
+              <p>
+                A consultoria conhece seu público. A Alpha Coach traz o produto e a experiência de uso. O primeiro passo é descobrir onde essas duas frentes se encontram.
+              </p>
+            </div>
+            <div className="ps-expansion-list">
+              {expansion.map((item) => (
+                <article key={item.number}>
+                  <span className="ps-step-number">{item.number}</span>
+                  <div>
+                    <h3>{item.title}</h3>
+                    <p>{item.body}</p>
+                  </div>
+                  <ArrowUpRight size={23} aria-hidden="true" />
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="parceria" className="ps-section ps-container ps-partnership">
+          <div className="ps-partnership-copy">
+            <p className="ps-eyebrow">07 / PRÓXIMA CONVERSA</p>
+            <h2>O formato da parceria será definido em conjunto.</h2>
+          </div>
+          <div className="ps-partnership-detail">
+            <p>
+              Podemos começar por uma demonstração e pelo público que a consultoria já atende. A atuação de cada parte, as responsabilidades e as condições comerciais ficam para uma conversa posterior.
+            </p>
+            <Link to="/site" className="ps-cta">
+              Conhecer a Alpha Coach <ArrowUpRight size={20} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      </main>
+
+      <footer className="ps-footer">
+        <div className="ps-container">
+          <a href="#inicio" className="ps-logo">ALPHA<span>COACH</span></a>
+          <p>Plataforma para profissionais, alunos e possíveis parceiros.</p>
+          <a href="#inicio">Voltar ao início <ArrowUpRight size={15} aria-hidden="true" /></a>
+        </div>
+      </footer>
+    </div>
+  );
 }
