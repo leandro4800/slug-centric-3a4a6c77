@@ -4752,6 +4752,7 @@ export type Database = {
           id: string
           is_partner: boolean
           is_platform_owned: boolean
+          landing_config: NonNullable<Json>
           login_video_url: string | null
           logo_url: string | null
           music_url: string | null
@@ -4788,6 +4789,7 @@ export type Database = {
           id?: string
           is_partner?: boolean
           is_platform_owned?: boolean
+          landing_config?: NonNullable<Json>
           login_video_url?: string | null
           logo_url?: string | null
           music_url?: string | null
@@ -4823,6 +4825,7 @@ export type Database = {
           id?: string
           is_partner?: boolean
           is_platform_owned?: boolean
+          landing_config?: NonNullable<Json>
           login_video_url?: string | null
           logo_url?: string | null
           music_url?: string | null

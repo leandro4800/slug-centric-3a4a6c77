@@ -26,6 +26,8 @@ export const SplashScreen = () => {
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
     pathname === "/marketplace" ||
+    // /:slug é o site público do coach: nunca cobrir com a abertura do app.
+    pathParts.length === 1 ||
     pathParts[1] === "index" ||
     pathParts[1] === "login" ||
     pathParts[1] === "site";

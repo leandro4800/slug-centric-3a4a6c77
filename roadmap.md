@@ -97,3 +97,8 @@
 - [x] Instalar e ativar a skill Humanizer enviada, após revisar seu conteúdo.
 - [x] Reescrever os textos da apresentação com linguagem mais natural, preservando fatos e parceria em aberto.
 - [x] Renovar o visual da página sem alterar as demais telas; navegador confirmou celular 390×844 e computador 1440×1000 sem corte lateral, atalhos, zoom e cópia do link funcionando, sem erros; compilação OK.
+
+## Site do coach fiel à referência e editável
+- [x] Emblema com a logo do coach, efeitos de entrada ao rolar, menu, parceiros com cupom, vídeo do método, destaques em vídeo, frase que acende, números, formas de acompanhamento e vídeos do YouTube.
+- [x] Tudo editável em Landing page no painel do coach (campo tenants.landing_config). Testes automáticos do editor passaram; a tela do painel não pôde ser aberta no navegador de teste porque exige login do coach.
+- [x] Mesmos efeitos de entrada ao rolar na página /site/apresentacao.

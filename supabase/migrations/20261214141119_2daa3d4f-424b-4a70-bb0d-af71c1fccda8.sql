@@ -1,0 +1,2 @@
+ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS landing_config jsonb NOT NULL DEFAULT '{}'::jsonb;
+COMMENT ON COLUMN public.tenants.landing_config IS 'Conteúdo editável do site público do coach (botões, vídeos, parceiros, textos). Lido publicamente junto com o tenant aprovado; escrito apenas pelo dono/admin pelas policies existentes.';

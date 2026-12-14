@@ -1,8 +1,26 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useParams, Link, useNavigate, useSearchParams, Navigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { splitHeadline } from "@/lib/coach-landing";
+import {
+  LINK_TIPOS_EXTERNOS,
+  externalUrl,
+  normalizeLandingConfig,
+  splitHeadline,
+  type LandingLink,
+  type LinkTipo,
+} from "@/lib/coach-landing";
+import { useReveal } from "@/hooks/use-reveal";
+import { CoachEmblem } from "@/components/coach-site/effects";
+import {
+  HighlightsSection,
+  MethodSection,
+  NumbersSection,
+  PartnersSection,
+  QuoteSection,
+  VideosSection,
+  WaysSection,
+} from "@/components/coach-site/sections";
 import { StoreBadges } from "@/components/StoreBadges";
 import {
   Check,
@@ -18,6 +36,13 @@ import {
   Target,
   Trophy,
   MessageCircle,
+  Menu,
+  X,
+  Play,
+  Handshake,
+  Camera,
+  Clapperboard,
+  Link2,
 } from "lucide-react";
 import { formatBRL } from "@/lib/body-metrics";
 import { blocksExternalPayments, isNativeApp } from "@/lib/native-platform";
@@ -58,6 +83,8 @@ interface Tenant {
   tagline: string | null;
   bio: string | null;
   foto_url: string | null;
+  logo_url: string | null;
+  landing_config?: unknown;
   hero_url: string | null;
   especialidades: string[] | null;
   status: string;
@@ -86,7 +113,7 @@ const intervaloLabel = {
 };
 
 const TENANT_PUBLIC_COLUMNS =
-  "id, slug, nome, tagline, bio, foto_url, hero_url, especialidades, status, cidade, estado, permite_aula_avulsa, preco_aula_avulsa, free_access, app_preview_url";
+  "id, slug, nome, tagline, bio, foto_url, logo_url, landing_config, hero_url, especialidades, status, cidade, estado, permite_aula_avulsa, preco_aula_avulsa, free_access, app_preview_url";
 
 
 const FEATURES = [
@@ -184,6 +211,10 @@ function TenantLandingContent() {
   const [freeName, setFreeName] = useState("");
   const [freeEmail, setFreeEmail] = useState("");
   const iosBlocksPayments = blocksExternalPayments();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const cfg = useMemo(() => normalizeLandingConfig(tenant?.landing_config), [tenant?.landing_config]);
+  useReveal(rootRef, [loading, tenant?.id, planos.length]);
   const coachImage = tenant?.foto_url || tenant?.hero_url || null;
   const heroImage = tenant?.hero_url || tenant?.foto_url || alphaLandingHero.url;
 
@@ -451,20 +482,41 @@ function TenantLandingContent() {
 
   const goTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  const nome = tenant.nome.trim();
   const tagline = tenant.tagline?.trim() || "";
   const taglineIsHeadline = tagline.length > 0 && tagline.length <= 60;
-  const [headA, headB] = splitHeadline(taglineIsHeadline ? tagline : "Seu treino. Sua evolução.");
+  const autoHead = splitHeadline(taglineIsHeadline ? tagline : "Seu treino. Sua evolução.");
+  const customHead = !!(cfg.titulo_1 || cfg.titulo_2);
+  const headA = customHead ? cfg.titulo_1 : autoHead[0];
+  const headB = customHead ? cfg.titulo_2 : autoHead[1];
   const heroText =
-    !taglineIsHeadline && tagline
+    cfg.texto ||
+    (!taglineIsHeadline && tagline
       ? tagline
-      : `Treino, dieta e evolução acompanhados por ${tenant.nome.trim()}, direto no app.`;
+      : `Treino, dieta e evolução acompanhados por ${nome}, direto no app.`);
   const local = [tenant.cidade, tenant.estado].filter(Boolean).join(" · ");
+  const emblemImage =
+    cfg.emblema === "logo" ? tenant.logo_url || coachImage : coachImage || tenant.logo_url;
+  const emblemContain = !!emblemImage && emblemImage === tenant.logo_url;
+  const brandImage = tenant.logo_url || coachImage;
+  const heroStats = cfg.stats.length
+    ? cfg.stats
+    : [
+        { id: "a", valor: "24/7", rotulo: "IA disponível" },
+        { id: "b", valor: "Sem", rotulo: "Fidelidade" },
+        { id: "c", valor: "iOS · Android", rotulo: "Apps nativos" },
+      ];
   const tickerItems =
-    tenant.especialidades && tenant.especialidades.length > 0
-      ? tenant.especialidades
-      : FEATURES.map((f) => f.title);
-  const arcName = tenant.nome.toUpperCase().slice(0, 24);
-  const arcSide = (tenant.cidade || "Coach verificado").toUpperCase().slice(0, 22);
+    cfg.parceiros.length > 0
+      ? cfg.parceiros.map((p) => p.nome)
+      : tenant.especialidades && tenant.especialidades.length > 0
+        ? tenant.especialidades
+        : FEATURES.map((f) => f.title);
+  const arcRight = (cfg.arco_direito || nome).toUpperCase().slice(0, 24);
+  const arcLeft = (cfg.arco_esquerdo || tenant.cidade || "Coach verificado").toUpperCase().slice(0, 22);
+  const hasBio = !!tenant.bio && cfg.secoes.sobre;
+  const hasMetodo =
+    cfg.metodo.ativo && !!(cfg.metodo.video_url || cfg.metodo.capa_url || cfg.metodo.titulo || cfg.metodo.texto);
   const primaryAction = () => (iosBlocksPayments ? setVoucherOpen(true) : goTo("planos"));
   const primaryLabel = iosBlocksPayments
     ? "Tenho código"
@@ -472,112 +524,136 @@ function TenantLandingContent() {
       ? "Entrar grátis"
       : "Quero ser aluno";
 
-  const quickLinks: {
-    key: string;
-    icon: typeof Dumbbell;
-    title: string;
-    sub: string;
-    onClick: () => void;
-    featured?: boolean;
-  }[] = [
-    {
-      key: "aluno",
-      icon: iosBlocksPayments ? KeyRound : Dumbbell,
-      title: iosBlocksPayments
-        ? "Tenho código de acesso"
-        : tenant.free_access
-          ? "Entrar grátis"
-          : `Quero ser aluno de ${tenant.nome}`,
-      sub: iosBlocksPayments
+  const SECTION_ID: Partial<Record<LinkTipo, string>> = {
+    sobre: "sobre", app: "features", como: "como", duvidas: "duvidas", metodo: "metodo", parceiros: "parceiros",
+  };
+  const sectionAvailable: Partial<Record<LinkTipo, boolean>> = {
+    sobre: hasBio, app: cfg.secoes.app, como: cfg.secoes.como, duvidas: cfg.secoes.duvidas,
+    metodo: hasMetodo, parceiros: cfg.parceiros.length > 0,
+  };
+  const runAction = (tipo: LinkTipo, valor: string) => {
+    if (tipo === "planos") return primaryAction();
+    if (tipo === "codigo") return setVoucherOpen(true);
+    if (tipo === "entrar") return navigate(`/${slug}/login`);
+    const section = SECTION_ID[tipo];
+    if (section) return goTo(section);
+    const href = externalUrl(tipo, valor);
+    if (href) window.open(href, "_blank", "noopener,noreferrer");
+  };
+
+  const LINK_ICON: Record<LinkTipo, typeof Dumbbell> = {
+    planos: iosBlocksPayments ? KeyRound : Dumbbell,
+    codigo: KeyRound,
+    entrar: ShieldCheck,
+    sobre: Trophy,
+    app: Smartphone,
+    como: Target,
+    duvidas: MessageCircle,
+    metodo: Play,
+    parceiros: Handshake,
+    whatsapp: MessageCircle,
+    instagram: Camera,
+    youtube: Clapperboard,
+    externo: Link2,
+  };
+
+  const mk = (tipo: LinkTipo, titulo: string, subtitulo: string, destaque = false): LandingLink => ({
+    id: tipo, tipo, titulo, subtitulo, destaque, valor: "", selo: "",
+  });
+  const defaultLinks: LandingLink[] = [
+    mk(
+      "planos",
+      iosBlocksPayments ? "Tenho código de acesso" : tenant.free_access ? "Entrar grátis" : `Quero ser aluno de ${nome}`,
+      iosBlocksPayments
         ? "Use o código enviado pelo seu coach"
         : tenant.free_access
           ? "Crie sua conta e libere o app agora"
           : "Veja os planos e comece hoje",
-      onClick: primaryAction,
-      featured: true,
-    },
-    {
-      key: "app",
-      icon: Smartphone,
-      title: "Conhecer o app",
-      sub: "Treino, dieta e evolução em um só lugar",
-      onClick: () => goTo("features"),
-    },
-    ...(tenant.bio
-      ? [
-          {
-            key: "sobre",
-            icon: Trophy,
-            title: "Sobre o coach",
-            sub: "O método e os focos do trabalho",
-            onClick: () => goTo("sobre"),
-          },
-        ]
-      : []),
-    {
-      key: "como",
-      icon: Target,
-      title: "Como funciona",
-      sub: "Do cadastro ao primeiro treino",
-      onClick: () => goTo("como"),
-    },
-    ...(!iosBlocksPayments
-      ? [
-          {
-            key: "codigo",
-            icon: KeyRound,
-            title: "Tenho código de acesso",
-            sub: "Resgate o código enviado pelo coach",
-            onClick: () => setVoucherOpen(true),
-          },
-        ]
-      : []),
-    {
-      key: "login",
-      icon: ShieldCheck,
-      title: "Já sou aluno",
-      sub: "Entrar no app",
-      onClick: () => navigate(`/${slug}/login`),
-    },
-    {
-      key: "duvidas",
-      icon: MessageCircle,
-      title: "Dúvidas frequentes",
-      sub: "Cancelamento, aparelhos e restrições",
-      onClick: () => goTo("duvidas"),
-    },
+      true,
+    ),
+    mk("metodo", "Conheça o método", "Assista e entenda como é o trabalho"),
+    mk("app", "Conhecer o app", "Treino, dieta e evolução em um só lugar"),
+    mk("sobre", "Sobre o coach", "O método e os focos do trabalho"),
+    mk("parceiros", "Parceiros e cupons", "Descontos de quem o coach indica"),
+    mk("como", "Como funciona", "Do cadastro ao primeiro treino"),
+    ...(!iosBlocksPayments ? [mk("codigo", "Tenho código de acesso", "Resgate o código enviado pelo coach")] : []),
+    mk("entrar", "Já sou aluno", "Entrar no app"),
+    mk("duvidas", "Dúvidas frequentes", "Cancelamento, aparelhos e restrições"),
   ];
+  const quickLinks = (cfg.links.length > 0 ? cfg.links : defaultLinks).filter((l) => {
+    if (sectionAvailable[l.tipo] === false) return false;
+    if (LINK_TIPOS_EXTERNOS.includes(l.tipo)) return !!externalUrl(l.tipo, l.valor);
+    return true;
+  });
+
+  const menuItems = [
+    { id: "sobre", label: "Sobre", show: hasBio },
+    { id: "parceiros", label: "Parceiros", show: cfg.parceiros.length > 0 },
+    { id: "metodo", label: "Método", show: hasMetodo },
+    { id: "features", label: "O app", show: cfg.secoes.app },
+    { id: "como", label: "Como funciona", show: cfg.secoes.como },
+    { id: "planos", label: "Planos", show: true },
+    { id: "duvidas", label: "Dúvidas", show: cfg.secoes.duvidas },
+  ].filter((m) => m.show);
+
+  const testimonials = cfg.depoimentos.length
+    ? cfg.depoimentos.map((d) => ({ nome: d.nome, detail: d.detalhe, text: d.texto }))
+    : TESTIMONIALS;
+  const faqList = cfg.faq.length ? cfg.faq.map((f) => ({ q: f.pergunta, a: f.resposta })) : faqItems;
 
   return (
-    <div className="coach-site min-h-screen">
+    <div className="coach-site min-h-screen" ref={rootRef}>
       {/* ===== NAV ===== */}
       <header className="cl-nav">
         <div className="cl-nav-inner">
           <button type="button" className="cl-brand" onClick={() => goTo("topo")}>
-            {coachImage && <img src={coachImage} alt="" />}
+            {brandImage && <img src={brandImage} alt="" />}
             <span>{tenant.nome}</span>
           </button>
           <nav aria-label="Seções do site">
-            {tenant.bio && (
-              <button type="button" onClick={() => goTo("sobre")}>Sobre</button>
-            )}
-            <button type="button" onClick={() => goTo("features")}>O app</button>
-            <button type="button" onClick={() => goTo("como")}>Como funciona</button>
-            <button type="button" onClick={() => goTo("planos")}>Planos</button>
-            <button type="button" onClick={() => goTo("duvidas")}>Dúvidas</button>
+            {menuItems.map((m) => (
+              <button key={m.id} type="button" onClick={() => goTo(m.id)}>{m.label}</button>
+            ))}
           </nav>
           <button type="button" className="cl-pill" onClick={primaryAction}>
             {primaryLabel}
           </button>
+          <button
+            type="button"
+            className="cl-burger"
+            aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <X /> : <Menu />}
+          </button>
         </div>
+        {menuOpen && (
+          <div className="cl-drawer">
+            <ul>
+              {menuItems.map((m, i) => (
+                <li key={m.id} style={{ "--i": i } as CSSProperties}>
+                  <button type="button" onClick={() => { setMenuOpen(false); goTo(m.id); }}>{m.label}</button>
+                </li>
+              ))}
+              <li style={{ "--i": menuItems.length } as CSSProperties}>
+                <button type="button" onClick={() => { setMenuOpen(false); navigate(`/${slug}/login`); }}>Já sou aluno</button>
+              </li>
+            </ul>
+          </div>
+        )}
       </header>
 
-      <button type="button" className="cl-notice" onClick={() => setVoucherOpen(true)}>
+      <button
+        type="button"
+        className="cl-notice"
+        onClick={() => runAction(cfg.aviso_texto ? cfg.aviso_tipo : "codigo", cfg.aviso_valor)}
+      >
         <span className="cl-notice-dot" aria-hidden="true" />
         <span>
-          <b>Recebeu um código do coach?</b>
+          <b>{cfg.aviso_texto || "Recebeu um código do coach?"}</b>
         </span>
-        <span className="cl-notice-action">Resgatar acesso</span>
+        <span className="cl-notice-action">{cfg.aviso_texto ? cfg.aviso_acao || "Saiba mais" : "Resgatar acesso"}</span>
       </button>
 
       {/* ===== HERO ===== */}
@@ -590,101 +666,66 @@ function TenantLandingContent() {
         </div>
 
         <div className="cl-wrap">
-          <div className="cl-emblem">
-            <svg className="cl-emblem-ring" viewBox="0 0 600 600" aria-hidden="true">
-              <defs>
-                <linearGradient id="cl-steel" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#F2F2F0" />
-                  <stop offset=".5" stopColor="#9DA1A5" />
-                  <stop offset="1" stopColor="#55595D" />
-                </linearGradient>
-                <path id="cl-arc-right" d="M 413.1,74.7 A 252,252 0 0 1 413.1,525.3" />
-                <path id="cl-arc-left" d="M 186.9,525.3 A 252,252 0 0 1 186.9,74.7" />
-              </defs>
-              <circle cx="300" cy="300" r="294" fill="none" stroke="url(#cl-steel)" strokeWidth="3" />
-              <circle className="cl-ring-accent" cx="300" cy="300" r="234" fill="none" strokeWidth="5" />
-              <circle cx="300" cy="300" r="224" fill="none" stroke="#55595D" strokeWidth="1" />
-              <g className="cl-arc-text">
-                <text>
-                  <textPath href="#cl-arc-right" startOffset="50%" textAnchor="middle">
-                    {arcName}
-                  </textPath>
-                </text>
-                <text>
-                  <textPath href="#cl-arc-left" startOffset="50%" textAnchor="middle">
-                    {arcSide}
-                  </textPath>
-                </text>
-              </g>
-              {[
-                [390.3, 51.9],
-                [390.3, 548.1],
-                [209.7, 548.1],
-                [209.7, 51.9],
-              ].map(([cx, cy]) => (
-                <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="8" fill="url(#cl-steel)" />
-              ))}
-            </svg>
-            {coachImage ? (
-              <img className="cl-emblem-photo" src={coachImage} alt={tenant.nome} />
-            ) : (
-              <div className="cl-emblem-photo cl-emblem-initial" aria-hidden="true">
-                {tenant.nome.trim().charAt(0).toUpperCase()}
-              </div>
-            )}
+          <div data-reveal="zoom">
+            <CoachEmblem image={emblemImage} contain={emblemContain} nome={nome} arcRight={arcRight} arcLeft={arcLeft} />
           </div>
 
-          <p className="cl-name">
+          <p className="cl-name" data-reveal style={{ "--d": 1 } as CSSProperties}>
             {tenant.nome}
             <BadgeCheck aria-label="Coach verificado" />
           </p>
 
-          <h1 className="cl-title">
-            <span className="cl-steel">{headA}</span>
+          <h1 className="cl-title" data-reveal style={{ "--d": 2 } as CSSProperties}>
+            {headA && <span className="cl-steel">{headA}</span>}
             {headB && <span className="cl-accent">{headB}</span>}
           </h1>
 
-          <p className="cl-text">{heroText}</p>
-          {local && <p className="cl-local">{local}</p>}
+          <p className="cl-text" data-reveal style={{ "--d": 3 } as CSSProperties}>{heroText}</p>
+          {local && <p className="cl-local" data-reveal style={{ "--d": 3 } as CSSProperties}>{local}</p>}
 
-          <ul className="cl-stats">
-            {[
-              { v: "24/7", l: "IA disponível" },
-              { v: "Sem", l: "Fidelidade" },
-              { v: "iOS · Android", l: "Apps nativos" },
-            ].map((s) => (
-              <li key={s.l}>
-                <b>{s.v}</b>
-                <span>{s.l}</span>
+          <ul className="cl-stats" data-reveal style={{ "--d": 4 } as CSSProperties}>
+            {heroStats.map((s) => (
+              <li key={s.id}>
+                <b>{s.valor}</b>
+                <span>{s.rotulo}</span>
               </li>
             ))}
           </ul>
 
           <ul className="cl-links">
-            {quickLinks.map((l) => {
-              const Icon = l.icon;
-              return (
-                <li key={l.key}>
-                  <button
-                    type="button"
-                    onClick={l.onClick}
-                    className={`cl-link ${l.featured ? "cl-link-featured" : ""}`}
-                  >
-                    <span className="cl-link-icon">
-                      <Icon />
-                    </span>
-                    <span className="cl-link-text">
-                      <b>{l.title}</b>
-                      <small>{l.sub}</small>
-                    </span>
+            {quickLinks.map((l, i) => {
+              const Icon = LINK_ICON[l.tipo];
+              const href = externalUrl(l.tipo, l.valor);
+              const inner = (
+                <>
+                  <span className="cl-link-icon">
+                    <Icon />
+                  </span>
+                  <span className="cl-link-text">
+                    <b>{l.titulo}</b>
+                    {l.subtitulo && <small>{l.subtitulo}</small>}
+                  </span>
+                  {l.selo ? (
+                    <span className="cl-link-badge">{l.selo}</span>
+                  ) : (
                     <span className="cl-link-arrow" aria-hidden="true">›</span>
-                  </button>
+                  )}
+                </>
+              );
+              const cls = `cl-link ${l.destaque ? "cl-link-featured" : ""}`;
+              return (
+                <li key={l.id} data-reveal style={{ "--d": Math.min(i, 5) } as CSSProperties}>
+                  {href ? (
+                    <a className={cls} href={href} target="_blank" rel="noopener noreferrer">{inner}</a>
+                  ) : (
+                    <button type="button" className={cls} onClick={() => runAction(l.tipo, l.valor)}>{inner}</button>
+                  )}
                 </li>
               );
             })}
           </ul>
 
-          <div className="cl-stores">
+          <div className="cl-stores" data-reveal>
             <p className="cl-eyebrow">Baixe o app</p>
             <StoreBadges size="sm" className="justify-center gap-2" />
           </div>
@@ -695,8 +736,8 @@ function TenantLandingContent() {
       <div className="cl-ticker" aria-hidden="true">
         <div className="cl-ticker-track">
           {[0, 1, 2, 3].map((n) =>
-            tickerItems.map((item) => (
-              <span key={`${n}-${item}`}>
+            tickerItems.map((item, i) => (
+              <span key={`${n}-${i}`}>
                 {item} <i>✦</i>
               </span>
             )),
@@ -704,9 +745,23 @@ function TenantLandingContent() {
         </div>
       </div>
 
+      <PartnersSection cfg={cfg} nome={nome} />
+      <MethodSection
+        cfg={cfg}
+        nome={nome}
+        onPrimary={primaryAction}
+        primaryLabel={primaryLabel}
+        onSecondary={() => goTo(cfg.caminhos.length ? "caminhos" : cfg.secoes.app ? "features" : "planos")}
+        secondaryLabel={cfg.caminhos.length ? "Ver formas de acompanhamento" : cfg.secoes.app ? "Conhecer o app" : "Ver planos"}
+      />
+      <HighlightsSection cfg={cfg} />
+      <QuoteSection cfg={cfg} />
+      <NumbersSection cfg={cfg} />
+      <WaysSection cfg={cfg} run={runAction} />
+
       {/* ===== SOBRE O COACH ===== */}
-      {tenant.bio && (() => {
-        const raw = tenant.bio.replace(/\s+/g, " ").trim();
+      {hasBio && (() => {
+        const raw = (tenant.bio || "").replace(/\s+/g, " ").trim();
         const parts = raw.split("*").map((p) => p.trim()).filter(Boolean);
         const bullets = parts.filter((p) => p.length > 0 && p.length < 80);
         const longs = parts.filter((p) => p.length >= 80);
@@ -715,7 +770,7 @@ function TenantLandingContent() {
         return (
           <section id="sobre" className="cl-section">
             <div className="cl-container cl-narrow">
-              <div className="cl-head">
+              <div className="cl-head" data-reveal>
                 <p className="cl-eyebrow">Sobre o coach</p>
                 <h2 className="cl-h2">
                   <span className="cl-steel">O método por trás</span>{" "}
@@ -724,7 +779,7 @@ function TenantLandingContent() {
               </div>
 
               {intro && (
-                <div className="cl-card cl-quote">
+                <div className="cl-card cl-quote" data-reveal>
                   <Quote />
                   <p>{intro}</p>
                 </div>
@@ -735,7 +790,7 @@ function TenantLandingContent() {
                   <p className="cl-eyebrow cl-center cl-gap">Focos do trabalho</p>
                   <ul className="cl-focus">
                     {bullets.map((b, i) => (
-                      <li key={i} className="cl-link cl-static">
+                      <li key={i} className="cl-link cl-static" data-reveal style={{ "--d": i % 4 } as CSSProperties}>
                         <span className="cl-link-icon">
                           <Target />
                         </span>
@@ -749,7 +804,7 @@ function TenantLandingContent() {
               )}
 
               {closing && (
-                <div className="cl-card cl-quote cl-quote-accent">
+                <div className="cl-card cl-quote cl-quote-accent" data-reveal>
                   <MessageCircle />
                   <p>{closing}</p>
                 </div>
@@ -760,9 +815,10 @@ function TenantLandingContent() {
       })()}
 
       {/* ===== FEATURES ===== */}
+      {cfg.secoes.app && (
       <section id="features" className="cl-section cl-section-alt">
         <div className="cl-container">
-          <div className="cl-head">
+          <div className="cl-head" data-reveal>
             <p className="cl-eyebrow">O que você recebe</p>
             <h2 className="cl-h2">
               <span className="cl-steel">Tudo em</span>{" "}
@@ -800,12 +856,14 @@ function TenantLandingContent() {
           </Carousel>
         </div>
       </section>
+      )}
 
       {/* ===== COMO FUNCIONA ===== */}
+      {cfg.secoes.como && (
       <section id="como" className="cl-section">
         <div className="cl-container cl-how">
           <div>
-            <div className="cl-head cl-head-left">
+            <div className="cl-head cl-head-left" data-reveal>
               <p className="cl-eyebrow">Como funciona</p>
               <h2 className="cl-h2">
                 <span className="cl-steel">Do cadastro ao</span>{" "}
@@ -831,8 +889,8 @@ function TenantLandingContent() {
                   t: "Treine e evolua",
                   d: "App te guia em cada série, cada refeição, cada check-in. Ajustes acontecem automaticamente.",
                 },
-              ].map((s) => (
-                <li key={s.n}>
+              ].map((s, i) => (
+                <li key={s.n} data-reveal style={{ "--d": i } as CSSProperties}>
                   <span className="cl-step-n">{s.n}</span>
                   <div>
                     <h3>{s.t}</h3>
@@ -843,7 +901,7 @@ function TenantLandingContent() {
             </ol>
           </div>
 
-          <div className="cl-phone-wrap">
+          <div className="cl-phone-wrap" data-reveal="zoom">
             <div className="cl-phone">
               <img
                 src={(tenant as any)?.app_preview_url || coachImage || cardTreino}
@@ -861,12 +919,13 @@ function TenantLandingContent() {
           </div>
         </div>
       </section>
+      )}
 
       {/* ===== PLANOS ===== */}
       <section id="planos" className="cl-section cl-section-alt">
         <div className="cl-container">
           {tenant?.free_access ? (
-            <div className="cl-card cl-free">
+            <div className="cl-card cl-free" data-reveal>
               <p className="cl-eyebrow">Acesso liberado · Fase de testes</p>
               <h2 className="cl-h2">
                 <span className="cl-steel">Entrar</span> <span className="cl-accent">grátis</span>
@@ -917,7 +976,7 @@ function TenantLandingContent() {
             </div>
           ) : (
             <>
-              <div className="cl-head">
+              <div className="cl-head" data-reveal>
                 <p className="cl-eyebrow">Sem fidelidade · Cancele quando quiser</p>
                 <h2 className="cl-h2">
                   <span className="cl-steel">Escolha</span>{" "}
@@ -938,7 +997,7 @@ function TenantLandingContent() {
                     const sugerido = searchParams.get("plano") === p.id;
                     const destacado = sugerido || ((idx === 1 || planos.length === 1) && !searchParams.get("plano"));
                     return (
-                      <article key={p.id} className={`cl-card cl-plan ${destacado ? "cl-plan-featured" : ""}`}>
+                      <article key={p.id} className={`cl-card cl-plan ${destacado ? "cl-plan-featured" : ""}`} data-reveal style={{ "--d": idx % 4 } as CSSProperties}>
                         {destacado && (
                           <span className="cl-tag">
                             {sugerido ? "Indicado pelo seu coach" : "Mais popular"}
@@ -997,10 +1056,13 @@ function TenantLandingContent() {
         </div>
       </section>
 
+      <VideosSection cfg={cfg} />
+
       {/* ===== DEPOIMENTOS ===== */}
+      {cfg.secoes.depoimentos && (
       <section className="cl-section">
         <div className="cl-container">
-          <div className="cl-head">
+          <div className="cl-head" data-reveal>
             <p className="cl-eyebrow">Resultados reais</p>
             <h2 className="cl-h2">
               <span className="cl-steel">Quem treina,</span>{" "}
@@ -1010,7 +1072,7 @@ function TenantLandingContent() {
 
           <Carousel opts={{ align: "start", loop: true }} className="mt-10">
             <CarouselContent className="-ml-4">
-              {TESTIMONIALS.map((t) => (
+              {testimonials.map((t) => (
                 <CarouselItem key={t.nome} className="basis-[85%] pl-4 md:basis-1/2 lg:basis-1/3">
                   <article className="cl-card cl-testimonial">
                     <div className="cl-stars" aria-hidden="true">
@@ -1035,19 +1097,21 @@ function TenantLandingContent() {
           </Carousel>
         </div>
       </section>
+      )}
 
       {/* ===== FAQ ===== */}
+      {cfg.secoes.duvidas && (
       <section id="duvidas" className="cl-section cl-section-alt">
         <div className="cl-container cl-narrow">
-          <div className="cl-head">
+          <div className="cl-head" data-reveal>
             <p className="cl-eyebrow">Perguntas frequentes</p>
             <h2 className="cl-h2">
               <span className="cl-steel">Dúvidas?</span>
             </h2>
           </div>
 
-          <Accordion type="single" collapsible className="cl-faq">
-            {faqItems.map((item, i) => (
+          <Accordion type="single" collapsible className="cl-faq" data-reveal>
+            {faqList.map((item, i) => (
               <AccordionItem key={i} value={`item-${i}`} className="cl-faq-item">
                 <AccordionTrigger className="text-left hover:no-underline">
                   {item.q}
@@ -1058,11 +1122,12 @@ function TenantLandingContent() {
           </Accordion>
         </div>
       </section>
+      )}
 
       {/* ===== CTA FINAL ===== */}
       <section className="cl-section cl-final">
         <div className="cl-glow" aria-hidden="true" />
-        <div className="cl-container cl-narrow cl-head">
+        <div className="cl-container cl-narrow cl-head" data-reveal>
           <h2 className="cl-h2 cl-h2-big">
             <span className="cl-steel">Pronto para</span>{" "}
             <span className="cl-accent">começar?</span>

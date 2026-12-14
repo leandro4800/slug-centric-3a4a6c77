@@ -8,6 +8,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { PlanConfig } from "@/components/coach/PlanConfig";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { normalizeLandingConfig, type LandingConfig } from "@/lib/coach-landing";
+import { LandingConfigEditor, type LandingTab } from "@/components/site-admin/landing/ConfigEditor";
+
+const CONFIG_TABS: { id: LandingTab; label: string }[] = [
+  { id: "topo", label: "Topo" },
+  { id: "botoes", label: "Botões" },
+  { id: "videos", label: "Vídeos" },
+  { id: "parceiros", label: "Parceiros" },
+  { id: "conteudo", label: "Seções" },
+];
+const MAX_VIDEO_MB = 50;
 
 type MediaKind = "coach" | "hero" | "logo" | "login" | "splash" | "app_preview";
 
@@ -26,6 +38,7 @@ interface TenantLanding {
   login_video_url: string | null;
   splash_video_url: string | null;
   app_preview_url: string | null;
+  landing_config: unknown;
 }
 
 const COLUMN_BY_KIND: Record<MediaKind, keyof TenantLanding> = {
@@ -50,13 +63,20 @@ const LandingEditor = () => {
   const [cidade, setCidade] = useState("");
   const [estado, setEstado] = useState("");
   const [especialidades, setEspecialidades] = useState("");
+  const [cfg, setCfg] = useState<LandingConfig>(() => normalizeLandingConfig(null));
+  const [savingCfg, setSavingCfg] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const updateCfg = (updater: (prev: LandingConfig) => LandingConfig) => {
+    setCfg(updater);
+    setDirty(true);
+  };
 
   const load = async () => {
     if (!siteTenant?.id) return;
     setLoading(true);
     const { data: t, error } = await supabase
       .from("tenants")
-      .select("id, slug, nome, tagline, bio, cidade, estado, especialidades, logo_url, foto_url, hero_url, login_video_url, splash_video_url, app_preview_url")
+      .select("id, slug, nome, tagline, bio, cidade, estado, especialidades, logo_url, foto_url, hero_url, login_video_url, splash_video_url, app_preview_url, landing_config")
       .eq("id", siteTenant.id)
       .maybeSingle();
     if (error) toast.error(error.message);
@@ -68,6 +88,7 @@ const LandingEditor = () => {
     setCidade(row?.cidade || "");
     setEstado(row?.estado || "");
     setEspecialidades((row?.especialidades || []).join(", "));
+    if (!dirty) setCfg(normalizeLandingConfig(row?.landing_config));
     setLoading(false);
   };
 
@@ -144,6 +165,46 @@ const LandingEditor = () => {
     }
   };
 
+  const saveConfig = async () => {
+    if (!data) return;
+    setSavingCfg(true);
+    const clean = normalizeLandingConfig(cfg);
+    const { error } = await supabase.from("tenants").update({ landing_config: clean } as never).eq("id", data.id);
+    setSavingCfg(false);
+    if (error) return toast.error(error.message);
+    setCfg(clean);
+    setDirty(false);
+    toast.success("Site atualizado. As mudanças já estão no ar.");
+  };
+
+  /** Envia uma imagem ou vídeo do site para o armazenamento do coach e devolve o endereço. */
+  const uploadLandingMedia = async (file: File, kind: "image" | "video"): Promise<string | null> => {
+    if (!data) return null;
+    try {
+      let blob: Blob = file;
+      let ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      let contentType = file.type || "application/octet-stream";
+      if (kind === "video") {
+        if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+          toast.error(`O vídeo tem mais de ${MAX_VIDEO_MB} MB. Envie um arquivo menor ou use um link do YouTube.`);
+          return null;
+        }
+        if (!["mp4", "webm", "mov", "m4v"].includes(ext)) ext = "mp4";
+      } else {
+        blob = await normalizeImage(file, 1600, 0.84);
+        ext = "jpg";
+        contentType = "image/jpeg";
+      }
+      const path = `${data.id}/landing/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error } = await supabase.storage.from("branding").upload(path, blob, { upsert: false, contentType });
+      if (error) throw error;
+      return supabase.storage.from("branding").getPublicUrl(path).data.publicUrl;
+    } catch (e: any) {
+      toast.error(e?.message || "Falha no envio do arquivo.");
+      return null;
+    }
+  };
+
   const clearMedia = async (kind: MediaKind) => {
     if (!data) return;
     const { error } = await supabase.from("tenants").update({ [COLUMN_BY_KIND[kind]]: null } as never).eq("id", data.id);
@@ -152,14 +213,14 @@ const LandingEditor = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black px-5 md:px-8 pt-6 pb-32">
+    <div className="min-h-screen bg-black px-5 md:px-8 pt-6 pb-10">
       <div className="flex items-center gap-2 text-primary/80">
         <Globe className="h-4 w-4" />
         <span className="text-[10px] uppercase tracking-[0.3em] font-bold">Landing page</span>
       </div>
-      <h1 className="font-display text-4xl mt-2 text-white leading-tight">APARÊNCIA & MÍDIAS</h1>
+      <h1 className="font-display text-4xl mt-2 text-white leading-tight">SEU SITE</h1>
       <p className="text-sm text-muted-foreground mt-2 mb-6">
-        Edite todo o conteúdo da sua página pública: textos, foto, logo, imagem de capa e vídeos.
+        Tudo o que aparece no seu site público é editado aqui: emblema, botões, vídeos, parceiros, textos e planos.
       </p>
       <div className="h-px bg-primary/20 mb-6" />
 
@@ -168,6 +229,20 @@ const LandingEditor = () => {
       ) : !data ? (
         <p className="text-muted-foreground text-sm">Tenant não encontrado.</p>
       ) : (
+        <Tabs defaultValue="topo" className="max-w-6xl">
+          <TabsList className="mb-6 flex h-auto w-full flex-wrap justify-start gap-1 bg-white/5 p-1">
+            {CONFIG_TABS.map((t) => (
+              <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>
+            ))}
+            <TabsTrigger value="midias">Mídias e textos</TabsTrigger>
+            <TabsTrigger value="planos">Planos</TabsTrigger>
+          </TabsList>
+          {CONFIG_TABS.map((t) => (
+            <TabsContent key={t.id} value={t.id}>
+              <LandingConfigEditor tab={t.id} cfg={cfg} setCfg={updateCfg} upload={uploadLandingMedia} tenantId={data.id} nome={data.nome} />
+            </TabsContent>
+          ))}
+          <TabsContent value="midias">
         <div className="grid gap-6 lg:grid-cols-2 max-w-6xl">
           <section className="bg-black/60 border border-white/10 rounded-2xl p-6 space-y-4">
             <h2 className="font-display text-xl text-primary uppercase tracking-wider">Textos da landing</h2>
@@ -219,15 +294,34 @@ const LandingEditor = () => {
             <MediaSlot label="Vídeo de abertura (splash)" hint="Exibido ao abrir o app." kind="splash" url={data.splash_video_url} video uploading={uploading} onUpload={handleUpload} onClear={clearMedia} />
           </section>
         </div>
-      )}
-
-      {!loading && data && (
-        <div className="max-w-6xl mt-8 bg-black/60 border border-white/10 rounded-2xl p-6">
+          </TabsContent>
+          <TabsContent value="planos">
+        <div className="max-w-6xl bg-black/60 border border-white/10 rounded-2xl p-6">
           <h2 className="font-display text-xl text-primary uppercase tracking-wider mb-1">Planos da landing</h2>
           <p className="text-xs text-muted-foreground mb-5">
             Os valores abaixo são os planos exibidos na sua página pública.
           </p>
           <PlanConfig />
+        </div>
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {!loading && data && (
+        <div className="sticky bottom-0 z-30 -mx-5 md:-mx-8 mt-8 border-t border-white/10 bg-black/95 px-5 md:px-8 py-3">
+          <div className="flex flex-wrap items-center gap-3 max-w-6xl">
+            <Button onClick={saveConfig} disabled={savingCfg || !dirty} className="bg-gradient-primary">
+              {savingCfg ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />} Salvar site
+            </Button>
+            <Button asChild variant="outline">
+              <a href={`/${data.slug}?preview=1`} target="_blank" rel="noreferrer">
+                Ver meu site <ExternalLink className="h-3 w-3 ml-2" />
+              </a>
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              {dirty ? "Há mudanças não salvas." : "Tudo salvo."}
+            </span>
+          </div>
         </div>
       )}
     </div>

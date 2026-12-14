@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -20,6 +20,7 @@ import {
   Video,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useReveal } from '@/hooks/use-reveal';
 
 const segments = [
   {
@@ -148,6 +149,9 @@ export default function ApresentacaoParceria() {
     };
   }, []);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  useReveal(rootRef, []);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/site/apresentacao`);
@@ -158,7 +162,7 @@ export default function ApresentacaoParceria() {
   };
 
   return (
-    <div className="partner-site">
+    <div className="partner-site" ref={rootRef}>
       <header className="ps-header">
         <div className="ps-header-inner">
           <a href="#inicio" className="ps-logo" aria-label="Alpha Coach, voltar ao início">
@@ -180,7 +184,7 @@ export default function ApresentacaoParceria() {
       <main>
         <section id="inicio" className="ps-hero">
           <div className="ps-container ps-hero-grid">
-            <div className="ps-hero-copy">
+            <div className="ps-hero-copy" data-reveal>
               <p className="ps-eyebrow">APRESENTAÇÃO INSTITUCIONAL</p>
               <h1>A rotina do aluno e a gestão do profissional, no mesmo lugar.</h1>
               <p className="ps-lead">
@@ -197,7 +201,7 @@ export default function ApresentacaoParceria() {
               <p className="ps-hero-note">Para personal trainers, nutricionistas, centros de lutas e boxes de CrossFit.</p>
             </div>
 
-            <aside className="ps-ecosystem" aria-label="O que o profissional e o aluno encontram na plataforma">
+            <aside className="ps-ecosystem" data-reveal="right" style={{ "--d": 2 } as CSSProperties} aria-label="O que o profissional e o aluno encontram na plataforma">
               <div className="ps-ecosystem-head">
                 <span>ALPHA COACH</span>
                 <span>DOIS LADOS, UM HISTÓRICO</span>
@@ -241,7 +245,7 @@ export default function ApresentacaoParceria() {
         </div>
 
         <section id="plataforma" className="ps-section ps-container">
-          <div className="ps-section-heading">
+          <div className="ps-section-heading" data-reveal>
             <p className="ps-eyebrow">01 / PARA QUEM É</p>
             <h2>Cada segmento tem uma rotina diferente.</h2>
             <p>
@@ -249,8 +253,8 @@ export default function ApresentacaoParceria() {
             </p>
           </div>
           <div className="ps-segment-grid">
-            {segments.map(({ icon: Icon, number, title, body }) => (
-              <article className="ps-segment-card" key={title}>
+            {segments.map(({ icon: Icon, number, title, body }, i) => (
+              <article className="ps-segment-card" key={title} data-reveal style={{ "--d": i % 2 } as CSSProperties}>
                 <div className="ps-card-topline">
                   <Icon size={27} aria-hidden="true" />
                   <span>{number}</span>
@@ -264,7 +268,7 @@ export default function ApresentacaoParceria() {
 
         <section id="como-funciona" className="ps-section ps-section-dark">
           <div className="ps-container ps-journey-layout">
-            <div className="ps-section-heading">
+            <div className="ps-section-heading" data-reveal>
               <p className="ps-eyebrow">02 / COMO FUNCIONA</p>
               <h2>O que foi orientado encontra o que foi realizado.</h2>
               <p>
@@ -273,7 +277,7 @@ export default function ApresentacaoParceria() {
             </div>
             <div className="ps-journey">
               {journey.map((item, index) => (
-                <article className="ps-journey-step" key={item.title}>
+                <article className="ps-journey-step" key={item.title} data-reveal style={{ "--d": index } as CSSProperties}>
                   <span className="ps-step-number">0{index + 1}</span>
                   <div>
                     <h3>{item.title}</h3>
@@ -286,7 +290,7 @@ export default function ApresentacaoParceria() {
         </section>
 
         <section id="conteudo" className="ps-section ps-container">
-          <div className="ps-section-heading ps-heading-split">
+          <div className="ps-section-heading ps-heading-split" data-reveal>
             <div>
               <p className="ps-eyebrow">03 / RECURSOS</p>
               <h2>O que entra no app.</h2>
@@ -296,8 +300,8 @@ export default function ApresentacaoParceria() {
             </p>
           </div>
           <div className="ps-feature-grid">
-            {features.map(({ icon: Icon, title, body, className }) => (
-              <article className={`ps-feature-card ${className ?? ''}`} key={title}>
+            {features.map(({ icon: Icon, title, body, className }, i) => (
+              <article className={`ps-feature-card ${className ?? ''}`} key={title} data-reveal style={{ "--d": i % 2 } as CSSProperties}>
                 <Icon className="ps-icon" size={28} aria-hidden="true" />
                 <h3>{title}</h3>
                 <p>{body}</p>
@@ -308,18 +312,18 @@ export default function ApresentacaoParceria() {
 
         <section id="gestao" className="ps-section ps-management-section">
           <div className="ps-container ps-management-layout">
-            <div className="ps-section-heading">
+            <div className="ps-section-heading" data-reveal>
               <p className="ps-eyebrow">04 / GESTÃO</p>
               <h2>O painel também mostra os números do negócio.</h2>
               <p>
                 Receitas, despesas e histórico dos alunos alimentam os indicadores. O profissional pode consultar cobranças, lançar custos e acompanhar o resultado por período.
               </p>
-              <div className="ps-callout">
+              <div className="ps-callout" data-reveal>
                 <TrendingUp size={24} aria-hidden="true" />
                 <p>O assistente reúne alertas sobre alunos e pagamentos para ajudar o coach a decidir onde agir.</p>
               </div>
             </div>
-            <div className="ps-management-board">
+            <div className="ps-management-board" data-reveal="right">
               <div className="ps-board-heading">
                 <Layers3 size={22} aria-hidden="true" />
                 <span>MEU NEGÓCIO</span>
@@ -335,8 +339,8 @@ export default function ApresentacaoParceria() {
         </section>
 
         <section className="ps-section ps-container ps-ai">
-          <div className="ps-ai-mark"><Sparkles size={30} aria-hidden="true" /></div>
-          <div className="ps-section-heading">
+          <div className="ps-ai-mark" data-reveal="zoom"><Sparkles size={30} aria-hidden="true" /></div>
+          <div className="ps-section-heading" data-reveal>
             <p className="ps-eyebrow">05 / INTELIGÊNCIA ARTIFICIAL</p>
             <h2>Ajuda para produzir e organizar. A decisão continua com o profissional.</h2>
             <p>
@@ -347,7 +351,7 @@ export default function ApresentacaoParceria() {
 
         <section id="expansao" className="ps-section ps-section-tinted">
           <div className="ps-container">
-            <div className="ps-section-heading ps-heading-split">
+            <div className="ps-section-heading ps-heading-split" data-reveal>
               <div>
                 <p className="ps-eyebrow">06 / EXPANSÃO</p>
                 <h2>Uma parceria pode começar por um recorte.</h2>
@@ -357,8 +361,8 @@ export default function ApresentacaoParceria() {
               </p>
             </div>
             <div className="ps-expansion-list">
-              {expansion.map((item) => (
-                <article key={item.number}>
+              {expansion.map((item, i) => (
+                <article key={item.number} data-reveal style={{ "--d": i % 2 } as CSSProperties}>
                   <span className="ps-step-number">{item.number}</span>
                   <div>
                     <h3>{item.title}</h3>
@@ -372,11 +376,11 @@ export default function ApresentacaoParceria() {
         </section>
 
         <section id="parceria" className="ps-section ps-container ps-partnership">
-          <div className="ps-partnership-copy">
+          <div className="ps-partnership-copy" data-reveal>
             <p className="ps-eyebrow">07 / PRÓXIMA CONVERSA</p>
             <h2>O formato da parceria será definido em conjunto.</h2>
           </div>
-          <div className="ps-partnership-detail">
+          <div className="ps-partnership-detail" data-reveal style={{ "--d": 1 } as CSSProperties}>
             <p>
               Podemos começar por uma demonstração e pelo público que a consultoria já atende. A atuação de cada parte, as responsabilidades e as condições comerciais ficam para uma conversa posterior.
             </p>

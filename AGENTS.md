@@ -14,3 +14,6 @@
 
 - The institutional partner website at /site/apresentacao uses natural document flow, scoped ps-* styles, readable mobile typography and route-local zoom permission; never scale it as slides, and leave tenant screens unchanged.
 - The coach public site (/:slug, TenantLanding) is a link-in-bio layout styled only by scoped cl-* classes under .coach-site in index.css; the accent always comes from the tenant's --primary so theme overrides keep working, and checkout, free-join and voucher logic stay untouched by visual changes.
+- Coach-editable site content lives in tenants.landing_config (JSONB) and is always read through normalizeLandingConfig in src/lib/coach-landing.ts, which caps lengths, drops incomplete items and only lets http(s) URLs through; the editor (/site/admin/landing) keeps raw state and normalizes on save, and empty fields fall back to automatic defaults so untouched tenants keep a complete page.
+- Scroll-in effects use the shared useReveal hook plus data-reveal attributes (global rv-on/is-in CSS); content is only hidden after JS adds rv-on, so pages stay readable without the observer or with reduced motion.
+- SplashScreen treats single-segment paths (/:slug) as public so the app opening never covers a coach's public site.
