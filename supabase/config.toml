@@ -97,3 +97,11 @@ additional_redirect_urls = [
   [functions.analyze-posture]
     # O JWT é validado dentro da função via auth.getUser().
     verify_jwt = false
+
+  [functions.instagram-deauthorize]
+    # Chamado pela Meta sem JWT; a função valida o signed_request.
+    verify_jwt = false
+
+  [functions.instagram-data-deletion]
+    # Chamado pela Meta sem JWT; a função valida o signed_request.
+    verify_jwt = false
