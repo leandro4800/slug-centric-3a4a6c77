@@ -60,4 +60,21 @@ describe("painel da API", () => {
       tenant_id: "tenant-1", nome: "Muse", escopos: ["leitura", "revisao"],
     }));
   });
+  it("permite incluir admin na chave e alterar permissões de uma chave existente", async () => {
+    estado.roles = [{ role: "admin", tenant_id: null }];
+    abrir();
+    await screen.findByText("https://exemplo.supabase.co/functions/v1/api/v1");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Admin — gerenciar alunos, planos e assinaturas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gerar chave" }));
+    await screen.findByText("ac_live_" + "x".repeat(40));
+    expect(estado.chamadas.find((c) => c.acao === "criar_chave").escopos).toEqual(["leitura", "revisao", "admin"]);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("Sua chave de API")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /^Permissões$/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(dialog.querySelector('[aria-label="Admin — gerenciar alunos, planos e assinaturas"]')!);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar permissões" }));
+    await waitFor(() => expect(estado.chamadas.find((c) => c.acao === "alterar_escopos")).toMatchObject({ id: "k1", escopos: ["leitura", "revisao", "admin"] }));
+  });
+
 });

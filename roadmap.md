@@ -9,6 +9,6 @@
 - [ ] Perguntar ao aluno os equipamentos disponíveis (hoje o campo vai vazio no perfil enviado ao revisor)
 
 ## API ampliada para o Muse (permissão admin)
-- [ ] Planos, alunos, assinaturas, métricas e avisos pela API, com auditoria e confirmação nas ações destrutivas
-- [ ] Limite de 60 chamadas por minuto por chave (confirmado pelo usuário)
-- [ ] Tela de chaves com escolha de permissões (leitura, revisão, admin) e documentação atualizada
+- [x] Planos, alunos, assinaturas, métricas e avisos pela API, com auditoria e confirmação nas ações destrutivas
+- [x] Limite de 60 chamadas por minuto por chave (confirmado pelo usuário)
+- [x] Tela de chaves com escolha de permissões (leitura, revisão, admin) e documentação atualizada
