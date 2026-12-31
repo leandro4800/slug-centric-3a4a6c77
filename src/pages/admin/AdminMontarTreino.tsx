@@ -329,6 +329,19 @@ const AdminMontarTreino = () => {
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingReview, setPendingReview] = useState(false);
+  // Revisão externa (perfis com revisão ligada): treino que veio da IA vai para a fila
+  // e só chega ao aluno depois de aprovado. Vale até trocar de aluno, mesmo após reenviar.
+  const [geradoPorIA, setGeradoPorIA] = useState(false);
+  const [revisaoAtiva, setRevisaoAtiva] = useState(false);
+  useEffect(() => { setGeradoPorIA(false); }, [alunoId]);
+  useEffect(() => {
+    if (!tenant?.id) { setRevisaoAtiva(false); return; }
+    let vivo = true;
+    (supabase as any).rpc("revisao_planos_ativa", { _tenant: tenant.id }).then(({ data }: any) => {
+      if (vivo) setRevisaoAtiva(data === true);
+    });
+    return () => { vivo = false; };
+  }, [tenant?.id]);
   const [restricoesIA, setRestricoesIA] = useState<RestricoesAplicadas | null>(null);
   const [perfilLoading, setPerfilLoading] = useState(Boolean(searchParams.get("aluno")));
   const [divisaoSelecionadaId, setDivisaoSelecionadaId] = useState<string>("");
@@ -377,6 +390,8 @@ const AdminMontarTreino = () => {
     }
     setCardio(rascunho?.cardio || "");
     setPendingReview(true);
+    // rascunho que veio da IA continua precisando de revisão depois de recarregar a tela
+    setGeradoPorIA(rascunho?.geradoPorIA === true);
     toast.info(`Rascunho do treino restaurado (${exs.length} exercícios). Publique para enviar ao aluno.`);
   };
 
@@ -620,11 +635,11 @@ const AdminMontarTreino = () => {
     if (!draftKey || perfilLoading || loadedDraftKeyRef.current !== draftKey) return;
     try {
       if (exercicios.length === 0) localStorage.removeItem(draftKey);
-      else localStorage.setItem(draftKey, JSON.stringify({ exercicios, cardio, divisaoCustom }));
+      else localStorage.setItem(draftKey, JSON.stringify({ exercicios, cardio, divisaoCustom, geradoPorIA }));
     } catch {
       /* armazenamento indisponível */
     }
-  }, [draftKey, perfilLoading, exercicios, cardio, divisaoCustom]);
+  }, [draftKey, perfilLoading, exercicios, cardio, divisaoCustom, geradoPorIA]);
 
   const nivel = useMemo(() => classificarNivel(perfil.tempo_treino), [perfil.tempo_treino]);
 
@@ -877,6 +892,7 @@ const AdminMontarTreino = () => {
       setExercicios(novos);
       setCardio(data.cardio || "");
       setPendingReview(true);
+      setGeradoPorIA(true);
       const rest = (data as any)?.restricoes_aplicadas as RestricoesAplicadas | null;
       setRestricoesIA(rest ?? null);
       if (rest) {
@@ -970,16 +986,6 @@ const AdminMontarTreino = () => {
       if (alunoError) throw alunoError;
       if (!alunoTenant) throw new Error("Este aluno não pertence a este tenant.");
 
-      let deleteQuery = supabase
-        .from("treinos_prescritos")
-        .delete()
-        .eq("aluno_id", alunoId)
-        .eq("tenant_id", tenant.id);
-      // CT de luta: um treino por luta — só substitui o da luta selecionada (ou legado sem luta)
-      if (usaLutas) deleteQuery = deleteQuery.or(`modalidade.eq.${modalidadeLuta},modalidade.is.null`);
-      const { error: deleteError } = await deleteQuery;
-      if (deleteError) throw deleteError;
-
       // Mapeia cada divisão de treino (A, B, C...) para o dia da semana escolhido pelo aluno
       const mapaDias = mapearDiasSemana(
         [...new Set(exerciciosToSave.map((e) => e.dia_semana))],
@@ -1015,6 +1021,31 @@ const AdminMontarTreino = () => {
           modalidade: usaLutas ? modalidadeLuta : null,
         };
       });
+
+      if (revisaoAtiva && geradoPorIA && !manualExercicios) {
+        // O treino atual do aluno fica como está; o novo só entra depois da aprovação.
+        const { error: revErr } = await (supabase as any).rpc("enviar_treino_para_revisao", {
+          _tenant: tenant.id,
+          _aluno: alunoId,
+          _exercicios: rows.map(({ tenant_id: _t, aluno_id: _a, status: _s, modalidade: _m, ...item }) => item),
+          _cardio: cardio || null,
+          _modalidade: usaLutas ? modalidadeLuta : null,
+        });
+        if (revErr) throw revErr;
+        toast.success(`Treino enviado para revisão · ${rows.length} exercícios. O aluno só recebe depois de aprovado.`, { duration: 8000 });
+        setPendingReview(false);
+        return;
+      }
+
+      let deleteQuery = supabase
+        .from("treinos_prescritos")
+        .delete()
+        .eq("aluno_id", alunoId)
+        .eq("tenant_id", tenant.id);
+      // CT de luta: um treino por luta — só substitui o da luta selecionada (ou legado sem luta)
+      if (usaLutas) deleteQuery = deleteQuery.or(`modalidade.eq.${modalidadeLuta},modalidade.is.null`);
+      const { error: deleteError } = await deleteQuery;
+      if (deleteError) throw deleteError;
 
       const { error } = await supabase.from("treinos_prescritos").insert(rows);
       if (error) throw error;

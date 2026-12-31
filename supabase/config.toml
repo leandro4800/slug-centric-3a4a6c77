@@ -97,3 +97,12 @@ additional_redirect_urls = [
   [functions.analyze-posture]
     # O JWT é validado dentro da função via auth.getUser().
     verify_jwt = false
+  [functions.api]
+    # API externa: autenticada pela chave própria do app, conferida no código.
+    verify_jwt = false
+  [functions.api-admin]
+    # JWT do admin validado no código com auth.getUser() + has_role.
+    verify_jwt = false
+  [functions.api-webhooks]
+    # Chamado só pelo banco com a chave de serviço (validada na borda e no código).
+    verify_jwt = true

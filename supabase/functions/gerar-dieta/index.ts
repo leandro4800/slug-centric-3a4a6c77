@@ -1046,7 +1046,22 @@ Não escreva justificativas longas; o resumo deve ser direto para o aluno objeti
       });
     }
 
-    return new Response(JSON.stringify({ success: true, dieta_id: dieta.id }), {
+    // Perfis com revisão ligada: a dieta entra na fila e só pode ser publicada depois de aprovada.
+    let emRevisao = false;
+    try {
+      const { data: revisaoId, error: revErr } = await supabase.rpc("registrar_dieta_para_revisao", {
+        _dieta: dieta.id, _criado_por: user.id,
+      });
+      if (revErr) throw revErr;
+      emRevisao = !!revisaoId;
+    } catch (revErr) {
+      // Sem conseguir registrar a revisão, a dieta não pode ficar publicável: apaga e avisa.
+      console.error("[gerar-dieta] falha ao registrar revisão", revErr);
+      await supabase.from("dietas").delete().eq("id", dieta.id);
+      throw new Error("Não foi possível enviar a dieta para revisão. Tente gerar de novo.");
+    }
+
+    return new Response(JSON.stringify({ success: true, dieta_id: dieta.id, em_revisao: emRevisao }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e: any) {

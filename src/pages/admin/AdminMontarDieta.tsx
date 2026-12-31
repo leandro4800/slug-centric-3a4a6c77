@@ -310,7 +310,12 @@ const AdminMontarDieta = () => {
         },
       });
       if (error) throw error;
-      toast.success("Dieta gerada com sucesso!", { id: toastId });
+      toast.success(
+        data?.em_revisao
+          ? "Dieta gerada e enviada para revisão. O aluno só recebe depois de aprovada."
+          : "Dieta gerada com sucesso!",
+        { id: toastId, duration: data?.em_revisao ? 8000 : undefined },
+      );
       
       if (isAvulso && data?.refeicoes) {
         setDietaId(null);
