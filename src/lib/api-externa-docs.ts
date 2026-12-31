@@ -1,7 +1,7 @@
 // Documentação da API externa (v1). A tela do painel e o arquivo de documentação
 // saem daqui, então os dois sempre dizem a mesma coisa.
 
-export type Permissao = "leitura" | "revisao";
+export type Permissao = "leitura" | "revisao" | "admin";
 
 export interface EnderecoDoc {
   metodo: "GET" | "POST" | "PATCH" | "DELETE";
@@ -39,10 +39,16 @@ export const ENDERECOS: EnderecoDoc[] = [
 }`,
   },
   {
-    metodo: "GET", caminho: "/usuarios", titulo: "Total de usuários e alunos", permissao: "leitura",
-    descricao: "Quantos usuários, alunos e coaches existem hoje.",
-    parametros: [COACH],
-    resposta: `{ "coach": "plataforma", "total": 138, "alunos": 99, "coaches": 40 }`,
+    metodo: "GET", caminho: "/usuarios", titulo: "Listar usuários", permissao: "leitura",
+    descricao: "Usuários do coach da chave. Status é o acesso da conta (ativo/desativado), não frequência de treino. Último acesso é o último login ou renovação da sessão.",
+    parametros: [
+      { nome: "busca", descricao: "Busca por nome ou e-mail; até 100 caracteres." },
+      { nome: "tipo", descricao: "aluno, coach, admin ou todos." },
+      { nome: "status", descricao: "ativo, desativado ou todos." },
+      { nome: "pagina", descricao: "A partir de 1. Padrão: 1." },
+      { nome: "por_pagina", descricao: "1 a 100. Padrão: 50." },
+    ],
+    resposta: `{ "total": 1, "pagina": 1, "por_pagina": 50, "usuarios": [{ "id": "UUID", "nome": "Ana Souza", "email": "ana@exemplo.com", "tipo": "aluno", "status": "ativo", "cadastrado_em": "2026-12-31T12:00:00Z", "ultimo_acesso": null }] }`,
   },
   {
     metodo: "GET", caminho: "/cadastros", titulo: "Novos cadastros por período", permissao: "leitura",
@@ -173,6 +179,94 @@ export const ENDERECOS: EnderecoDoc[] = [
     corpo: `{ "observacoes": "Aprovado sem alterações." }`,
     resposta: `{ "id": "7b0c1a52-...", "tipo": "treino", "status": "aprovado", "itens_liberados": 17 }`,
   },
+  {
+    metodo: "GET", caminho: "/planos", titulo: "Catálogo de planos", permissao: "leitura",
+    descricao: "Planos do coach da chave, com valor em centavos e em reais, período, benefícios e se estão ativos. Benefícios são o texto do plano, separado por linhas.",
+    parametros: [{ nome: "ativo", descricao: "true ou false; omitido lista todos." }],
+    resposta: `{ "total": 1, "planos": [{ "id": "UUID", "nome": "Mensal", "preco_centavos": 1990, "preco": "R$ 19,90", "periodo": "mensal", "beneficios": ["Treino e acompanhamento"], "ativo": true, "venda_no_cartao": true, "criado_em": "2026-12-31T12:00:00Z" }] }`,
+  },
+  {
+    metodo: "POST", caminho: "/planos", titulo: "Criar plano", permissao: "admin",
+    descricao: "Cria no app e na cobrança do cartão. Preço em centavos (100 a 5.000.000); períodos mensal, trimestral, semestral ou anual. Benefícios: até 20 frases, 200 caracteres cada. O cartão mantém a taxa de 2,99% já usada pelo app. Se a cobrança falhar, o plano não é criado.",
+    corpo: `{ "nome": "Mensal", "preco_centavos": 1990, "periodo": "mensal", "beneficios": ["Treino e acompanhamento"], "ativo": true }`,
+    resposta: `{ "id": "UUID", "nome": "Mensal", "preco_centavos": 1990, "preco": "R$ 19,90", "periodo": "mensal", "beneficios": ["Treino e acompanhamento"], "ativo": true, "venda_no_cartao": true }`,
+  },
+  {
+    metodo: "PATCH", caminho: "/planos/{id}", titulo: "Editar plano", permissao: "admin",
+    descricao: "Nome, preço, período, benefícios e ativo. Mudar preço ou período exige confirmacao: ALTERAR PRECO. O novo preço de cartão vale para novas assinaturas; não muda o contrato de quem já assinou. Se nada mudou, alterado=false.",
+    corpo: `{ "preco_centavos": 2990, "confirmacao": "ALTERAR PRECO" }`,
+    resposta: `{ "id": "UUID", "nome": "Mensal", "preco_centavos": 2990, "preco": "R$ 29,90", "periodo": "mensal", "beneficios": ["Treino e acompanhamento"], "ativo": true, "venda_no_cartao": true, "alterado": true }`,
+  },
+  {
+    metodo: "GET", caminho: "/usuarios/{id}", titulo: "Detalhe do aluno", permissao: "admin",
+    descricao: "Dados pessoais, objetivo, nível, lesões, limitações, restrições alimentares e assinatura atual. Exige admin porque traz dados de saúde. Nunca retorna senha, token de acesso ou chave de serviço.",
+    resposta: `{ "id": "UUID", "nome": "Ana Souza", "email": "ana@exemplo.com", "tipo": "aluno", "status": "ativo", "telefone": null, "idade": 30, "objetivo": "hipertrofia", "nivel": "iniciante", "peso_kg": 63.7, "lesoes": [], "limitacoes": [], "restricoes_alimentares": ["lactose"], "assinatura": { "id": "UUID", "status": "active", "origem": "gratuito", "valor_centavos": 0, "vencimento": null } }`,
+  },
+  {
+    metodo: "PATCH", caminho: "/usuarios/{id}", titulo: "Editar dados do aluno", permissao: "admin",
+    descricao: "Nome, telefone, nascimento (AAAA-MM-DD), sexo (M/F), objetivo (hipertrofia/cutting/manutencao/forca) e status (ativo/desativado). Não aceita mudar e-mail, senha, tipo ou coach. Só altera alunos, nunca coaches ou admins. Desativação bloqueia novos logins; sessões já abertas encerram quando o token expirar. Conta ligada a outro coach não pode ser desativada por aqui.",
+    corpo: `{ "nome": "Ana Souza", "objetivo": "forca" }`,
+    resposta: `{ "id": "UUID", "alterado": true, "campos": { "nome": "Ana Souza", "objetivo": "forca" } }`,
+  },
+  {
+    metodo: "POST", caminho: "/usuarios/{id}/desativar", titulo: "Desativar aluno", permissao: "admin",
+    descricao: "Bloqueia novos logins sem apagar a conta. Não cancela cobranças; cancele a assinatura separadamente. Só alunos, e recusa conta ligada a outro coach.",
+    corpo: `{}`, resposta: `{ "id": "UUID", "status": "desativado", "alterado": true }`,
+  },
+  {
+    metodo: "POST", caminho: "/usuarios/{id}/reativar", titulo: "Reativar aluno", permissao: "admin",
+    descricao: "Permite que o aluno faça login novamente. Não cria ou reativa assinatura.",
+    corpo: `{}`, resposta: `{ "id": "UUID", "status": "ativo", "alterado": true }`,
+  },
+  {
+    metodo: "DELETE", caminho: "/usuarios/{id}", titulo: "Excluir aluno", permissao: "admin",
+    descricao: "Exige confirmacao: EXCLUIR. Recusa coach/admin e aluno com cobrança paga em andamento. Se há vínculo com outro coach, remove só o vínculo deste coach (conta_removida=false). Caso contrário apaga a conta; a auditoria é mantida. É irreversível.",
+    corpo: `{ "confirmacao": "EXCLUIR", "motivo": "Solicitação do aluno" }`,
+    resposta: `{ "id": "UUID", "excluido": true, "conta_removida": true }`,
+  },
+  {
+    metodo: "GET", caminho: "/assinaturas/lista", titulo: "Lista de assinaturas", permissao: "leitura",
+    descricao: "Aluno, plano, valor, status e vencimento. Assinatura gratuita mostra valor zero e vencimento null. Valores pagos são o preço atual do plano; receita recebida está em /metricas.",
+    parametros: [{ nome: "status", descricao: "ativa, cancelada, inadimplente, incompleta ou todas." }, { nome: "pagina", descricao: "A partir de 1." }, { nome: "por_pagina", descricao: "1 a 100; padrão 50." }],
+    resposta: `{ "total": 1, "pagina": 1, "por_pagina": 50, "assinaturas": [{ "id": "UUID", "aluno": { "id": "UUID", "nome": "Ana Souza", "email": "ana@exemplo.com" }, "plano": { "id": "UUID", "nome": "Mensal", "periodo": "mensal" }, "valor_centavos": 1990, "valor": "R$ 19,90", "status": "active", "origem": "stripe", "vencimento": "2027-01-31T12:00:00Z", "cancelada_em": null }] }`,
+  },
+  {
+    metodo: "POST", caminho: "/assinaturas/{id}/cancelar", titulo: "Cancelar assinatura", permissao: "admin",
+    descricao: "Exige confirmacao: CANCELAR. No cartão, o padrão é fim_do_periodo (para preservar o período já pago); agora cancela imediatamente. Gratuitas cancelam imediatamente. Cancela também a cobrança Stripe, não só o status do app. Outro meio de cobrança não é suportado (409).",
+    corpo: `{ "confirmacao": "CANCELAR", "quando": "fim_do_periodo", "motivo": "Solicitação do aluno" }`,
+    resposta: `{ "id": "UUID", "status": "active", "cancelamento": "agendado", "acesso_ate": "2027-01-31T12:00:00Z" }`,
+  },
+  {
+    metodo: "POST", caminho: "/assinaturas/{id}/estender", titulo: "Dias de cortesia", permissao: "admin",
+    descricao: "Adiciona dias (1 a 365) a uma assinatura ativa, a partir do vencimento ou de agora se já passou. No cartão adia a cobrança sem cobrar diferença. Gratuita sem vencimento retorna 409.",
+    corpo: `{ "dias": 7, "motivo": "Cortesia" }`,
+    resposta: `{ "id": "UUID", "status": "active", "vencimento_anterior": "2027-01-31T12:00:00Z", "vencimento": "2027-02-07T12:00:00Z", "dias_adicionados": 7 }`,
+  },
+  {
+    metodo: "PATCH", caminho: "/revisoes/{id}", titulo: "Editar itens em lote", permissao: "revisao",
+    descricao: "Até 50 itens; cada um traz item_id e os campos a editar (mesmas regras do endereço de item). remover é uma lista de item_id, só para treino. Confere campos e lesões antes de alterar; aplica em ordem, com auditoria por item. Se um item falhar, o erro informa quantos já foram aplicados — não repita o lote inteiro sem conferir. Não aprova nem libera o plano.",
+    corpo: `{ "itens": [{ "item_id": "UUID", "series": "4", "observacao": "Reduzir intensidade" }], "remover": [] }`,
+    resposta: `{ "id": "UUID", "aplicados": 1, "itens": [{ "item_id": "UUID", "series": "4", "observacao": "Reduzir intensidade" }] }`,
+  },
+  {
+    metodo: "GET", caminho: "/metricas", titulo: "Métricas do período", permissao: "leitura",
+    descricao: "Cadastros, alunos ativos, receita paga (bruta e líquida), churn e conteúdo gerado. Receita vem de pagamentos pagos, não do preço do catálogo. Ativos concluíram treino na janela dias. Churn = cancelamentos ÷ base de assinaturas no início (estimada por ativas hoje − entradas + saídas); se não há base, percentual=null.",
+    parametros: [COACH, ...PERIODO, { nome: "dias", descricao: "Janela de atividade de treino (1 a 365, padrão 30)." }],
+    resposta: `{ "coach": "coach_da_chave", "periodo": { "inicio": "2026-12-02", "fim": "2026-12-31" }, "cadastros": { "total": 4, "alunos": 4 }, "alunos": { "total": 30, "dias": 30, "ativos": 12, "inativos": 18 }, "receita": { "pagamentos": 2, "bruta_centavos": 3980, "bruta": "R$ 39,80", "liquida_centavos": 3662, "liquida": "R$ 36,62" }, "churn": { "cancelamentos": 1, "entradas": 4, "assinaturas_ativas_hoje": 30, "percentual": 3.7 }, "planos_gerados": { "treinos_gerados": 9, "dietas_geradas": 2 } }`,
+  },
+  {
+    metodo: "POST", caminho: "/notificacoes", titulo: "Enviar aviso no app", permissao: "admin",
+    descricao: "Envie usuario_id (um aluno) OU todos: true (todos os alunos do coach). Usa a notificação do app; depende de o aluno ter notificações ativas. Retorna quantos foram encaminhados e quantos não têm notificações. Enviados não é confirmação de entrega no celular.",
+    corpo: `{ "titulo": "Seu acompanhamento", "mensagem": "Confira seu plano no app.", "usuario_id": "UUID" }`,
+    resposta: `{ "para": "um_aluno", "destinatarios": 1, "enviados": 1, "sem_notificacoes_ativas": 0 }`,
+  },
+  {
+    metodo: "GET", caminho: "/auditoria", titulo: "Histórico de ações da API", permissao: "admin",
+    descricao: "Quem fez, quando, alvo, valores antes/depois e resultado (pendente, ok ou falhou). A fila tem também seu próprio histórico por plano. Não retorna segredos.",
+    parametros: [{ nome: "pagina", descricao: "A partir de 1." }, { nome: "por_pagina", descricao: "1 a 100; padrão 50." }],
+    resposta: `{ "total": 1, "pagina": 1, "por_pagina": 50, "registros": [{ "id": "UUID", "acao": "plano.preco_alterado", "alvo_tipo": "plano", "alvo_id": "UUID", "autor_nome": "Chave Muse", "antes": { "preco_centavos": 1990 }, "depois": { "preco_centavos": 2990 }, "destrutiva": true, "resultado": "ok", "created_at": "2026-12-31T12:00:00Z" }] }`,
+  },
+
 ];
 
 export const EVENTOS_DOC: { evento: string; quando: string; dados: string }[] = [
@@ -189,12 +283,13 @@ export const ERROS_DOC = [
   { status: 403, quando: "A chave não tem a permissão necessária." },
   { status: 404, quando: "Endereço ou plano não encontrado." },
   { status: 409, quando: "O plano já saiu da fila (aprovado ou substituído)." },
+  { status: 429, quando: "Limite de 60 chamadas por minuto excedido. Aguarde o tempo informado." },
   { status: 422, quando: "Exercício contraindicado para as lesões do aluno." },
 ];
 
 export function exemploCurl(baseUrl: string, e: EnderecoDoc): string {
   const caminho = e.caminho.replace("{id}", "ID_DO_PLANO").replace("{item_id}", "ID_DO_ITEM");
-  const linhas = [`curl ${e.metodo === "GET" ? "" : `-X ${e.metodo} `}"${baseUrl}${caminho}" \\`, `  -H "Authorization: Bearer SUA_CHAVE"`];
+  const linhas = [`curl ${e.metodo === "GET" ? "" : `-X ${e.metodo} `}"${baseUrl}${caminho}" \\`, `  -H "x-api-key: SUA_CHAVE"`];
   if (e.corpo) {
     linhas[1] += " \\";
     linhas.push(`  -H "Content-Type: application/json" \\`, `  -d '${e.corpo}'`);
@@ -210,9 +305,11 @@ export function documentacaoMarkdown(baseUrl: string): string {
     "",
     "## Autenticação",
     "Envie a chave gerada no painel em todas as chamadas: `Authorization: Bearer SUA_CHAVE` (ou `X-API-Key: SUA_CHAVE`).",
-    "Há dois tipos de permissão: `leitura` (contagens) e `revisao` (fila de planos: ler, editar, pedir ajustes e aprovar).",
+    "Há três permissões independentes: `leitura` (contagens e listas), `revisao` (fila de planos) e `admin` (gestão e detalhe de alunos). `admin` não inclui as outras automaticamente: marque cada uma no painel.",
     "Datas usam o horário de Brasília. Erros voltam como `{ \"erro\": { \"codigo\": \"...\", \"mensagem\": \"...\" } }`.",
     "",
+    "Limite: 60 chamadas por chave, por minuto de relógio. Exceder retorna 429 com Retry-After e aguarde_segundos. Espere antes de repetir.",
+    "Toda escrita é auditada; exclusão, cancelamento e mudança de preço exigem a palavra confirmacao documentada. Nenhuma senha ou chave do banco é retornada.",
     "## Endereços",
   ];
   for (const e of ENDERECOS) {

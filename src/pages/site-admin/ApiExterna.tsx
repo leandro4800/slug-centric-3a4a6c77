@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { BellRing, ClipboardCheck, Copy, FileText, KeyRound, Loader2, Send, ShieldAlert, Trash2 } from "lucide-react";
+import { ESCOPOS, type Escopo } from "../../../supabase/functions/_shared/api-externa";
 import { ENDERECOS, ERROS_DOC, EVENTOS_DOC, documentacaoMarkdown, exemploCurl } from "@/lib/api-externa-docs";
 
 type Chave = { id: string; nome: string; prefixo: string; escopos: string[]; created_at: string; ultimo_uso_em: string | null; revogada_em: string | null };
@@ -31,6 +32,7 @@ type PlanoFila = {
   avisado_atraso_em: string | null; auditoria: Auditoria[];
 };
 type Estado = {
+  limite_por_minuto?: number; acoes?: { id: string; acao: string; autor_nome: string; resultado: string; created_at: string; antes: unknown; depois: unknown }[];
   base_url: string; chaves: Chave[]; webhooks: Hook[]; entregas: Entrega[];
   revisao: { ativa: boolean; horas_aviso: number }; fila: PlanoFila[];
 };
@@ -109,7 +111,9 @@ const ApiExterna = () => {
   const recarregar = () => qc.invalidateQueries({ queryKey: chaveConsulta });
 
   const [nomeChave, setNomeChave] = useState("Muse");
-  const [permissao, setPermissao] = useState<"leitura" | "revisao">("revisao");
+  const [permissoes, setPermissoes] = useState<Escopo[]>(["leitura", "revisao"]);
+  const [editarChave, setEditarChave] = useState<Chave | null>(null);
+  const [escoposEdicao, setEscoposEdicao] = useState<Escopo[]>([]);
   const [segredoVisivel, setSegredoVisivel] = useState<{ titulo: string; aviso: string; valor: string } | null>(null);
 
   const [nomeHook, setNomeHook] = useState("Muse");
@@ -131,7 +135,7 @@ const ApiExterna = () => {
   const criarChave = async () => {
     const r = await acao.mutateAsync({
       acao: "criar_chave", tenant_id: tenantId, nome: nomeChave,
-      escopos: permissao === "revisao" ? ["leitura", "revisao"] : ["leitura"],
+      escopos: permissoes,
     }).catch(() => null);
     if (r?.chave) {
       setSegredoVisivel({
@@ -234,19 +238,15 @@ const ApiExterna = () => {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="permissao-chave">O que ela pode fazer</Label>
-            <Select value={permissao} onValueChange={(v) => setPermissao(v as "leitura" | "revisao")}>
-              <SelectTrigger id="permissao-chave"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="revisao">Consultar números e revisar planos</SelectItem>
-                <SelectItem value="leitura">Só consultar números</SelectItem>
-              </SelectContent>
-            </Select>
+            <EscolhaPermissoes value={permissoes} onChange={setPermissoes} />
           </div>
-          <Button onClick={criarChave} disabled={acao.isPending || nomeChave.trim().length < 2} className="gap-1.5">
+          <Button onClick={criarChave} disabled={acao.isPending || nomeChave.trim().length < 2 || permissoes.length === 0} className="gap-1.5">
             <KeyRound className="h-4 w-4" /> Gerar chave
           </Button>
         </div>
 
+        <p className="text-xs text-muted-foreground">Limite: {data.limite_por_minuto ?? 60} chamadas por minuto por chave. Ao exceder, o agente deve aguardar o tempo informado na resposta.</p>
+        <p className="text-xs text-muted-foreground">Admin permite editar alunos, planos, assinaturas e enviar avisos. Marque apenas o necessário; as três permissões são independentes.</p>
         {data.chaves.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma chave gerada ainda.</p>
         ) : (
@@ -258,11 +258,12 @@ const ApiExterna = () => {
                     {c.nome}
                     {c.revogada_em
                       ? <Badge variant="outline" className="text-muted-foreground">Revogada</Badge>
-                      : <Badge variant="outline">{c.escopos.includes("revisao") ? "Consulta + revisão" : "Só consulta"}</Badge>}
+                      : <Badge variant="outline">{c.escopos.join(" + ")}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground font-mono break-all">{c.prefixo}…</p>
                   <p className="text-xs text-muted-foreground">Criada em {dataHora(c.created_at)} · Último uso: {dataHora(c.ultimo_uso_em)}</p>
                 </div>
+                {!c.revogada_em && <Button size="sm" variant="outline" onClick={() => { setEditarChave(c); setEscoposEdicao(c.escopos.filter((e): e is Escopo => (ESCOPOS as readonly string[]).includes(e))); }}>Permissões</Button>}
                 {!c.revogada_em && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
@@ -408,7 +409,7 @@ const ApiExterna = () => {
         )}
       </Secao>
 
-      <Secao icon={FileText} titulo="Documentação" descricao="Envie a chave em todas as chamadas: Authorization: Bearer SUA_CHAVE. As datas usam o horário de Brasília.">
+      <Secao icon={FileText} titulo="Documentação" descricao="Envie x-api-key: SUA_CHAVE em todas as chamadas. As datas usam o horário de Brasília. Todas as escritas são auditadas.">
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => copiar(documentacaoMarkdown(data.base_url), "Documentação")}>
           <Copy className="h-3.5 w-3.5" /> Copiar documentação completa
         </Button>
@@ -418,7 +419,7 @@ const ApiExterna = () => {
               <summary className="cursor-pointer text-sm">
                 <span className="font-mono text-xs text-primary mr-2">{e.metodo}</span>
                 <span className="font-mono text-xs break-all">{e.caminho}</span>
-                <span className="block text-muted-foreground mt-0.5">{e.titulo} · {e.permissao === "revisao" ? "precisa de permissão de revisão" : "só consulta"}</span>
+                <span className="block text-muted-foreground mt-0.5">{e.titulo} · {`permissão: ${e.permissao}`}</span>
               </summary>
               <div className="mt-3 space-y-3">
                 <p className="text-sm text-muted-foreground">{e.descricao}</p>
@@ -459,6 +460,24 @@ const ApiExterna = () => {
           </ul>
         </details>
       </Secao>
+
+      {!!data.acoes?.length && <Secao icon={ShieldAlert} titulo="Auditoria da API" descricao="Últimas 50 ações de escrita feitas pelo agente, com valores antes e depois.">
+        <div className="space-y-2">{data.acoes.map((a) => <details key={a.id} className="rounded-lg border border-border/50 p-3 text-xs">
+          <summary className="cursor-pointer">{dataHora(a.created_at)} · {a.acao} · {a.autor_nome} · {a.resultado}</summary>
+          <Codigo>{JSON.stringify({ antes: a.antes, depois: a.depois }, null, 2)}</Codigo>
+        </details>)}</div>
+      </Secao>}
+
+      <Dialog open={!!editarChave} onOpenChange={(open) => { if (!open) setEditarChave(null); }}>
+        <DialogContent><DialogHeader><DialogTitle>Permissões de {editarChave?.nome}</DialogTitle>
+          <DialogDescription>Alterar as permissões não muda a chave. O agente ganha ou perde acesso nas próximas chamadas.</DialogDescription></DialogHeader>
+          <EscolhaPermissoes value={escoposEdicao} onChange={setEscoposEdicao} />
+          <DialogFooter><Button disabled={acao.isPending || escoposEdicao.length === 0} onClick={async () => {
+            const r = await acao.mutateAsync({ acao: "alterar_escopos", id: editarChave?.id, escopos: escoposEdicao }).catch(() => null);
+            if (r) { setEditarChave(null); toast.success("Permissões atualizadas"); }
+          }}>Salvar permissões</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!segredoVisivel} onOpenChange={(aberto) => { if (!aberto) setSegredoVisivel(null); }}>
         <DialogContent>
@@ -518,3 +537,13 @@ const ItemFila = ({ plano }: { plano: PlanoFila }) => {
 };
 
 export default ApiExterna;
+
+const ROTULOS_PERMISSAO: Record<Escopo, string> = {
+  leitura: "Leitura — números e listas", revisao: "Revisão — planos antes de liberar", admin: "Admin — gerenciar alunos, planos e assinaturas",
+};
+const EscolhaPermissoes = ({ value, onChange }: { value: Escopo[]; onChange: (v: Escopo[]) => void }) => (
+  <div className="space-y-2">{ESCOPOS.map((e) => <label key={e} className="flex items-center gap-2 text-xs cursor-pointer">
+    <Checkbox aria-label={ROTULOS_PERMISSAO[e]} checked={value.includes(e)} onCheckedChange={(on) => onChange(on ? [...value, e] : value.filter((p) => p !== e))} />
+    {ROTULOS_PERMISSAO[e]}
+  </label>)}</div>
+);
