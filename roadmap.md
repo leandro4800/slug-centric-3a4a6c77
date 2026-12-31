@@ -1,15 +1,9 @@
 # Roadmap
 
 ## API externa para o Muse (Alphateam)
-- [x] Tabelas de chaves, webhooks e entregas + contagens (migration)
-- [ ] Função `api` (leitura: usuários, cadastros, atividade, assinaturas, treinos/dietas)
-- [ ] Função `api-admin` (gerar/revogar chave, webhooks) só para o admin
-- [ ] Função `api-webhooks` (envio assinado dos avisos)
-- [ ] Tela no painel: chaves, webhooks, documentação
-- [ ] Fluxo de revisão de planos (Alphateam):
-  - [ ] Plano gerado automaticamente nasce "aguardando_revisao" e fica oculto para o aluno
-  - [ ] Endpoints: fila, detalhe + perfil do aluno, aprovar, solicitar ajustes, editar itens
-  - [ ] Webhook de novo plano na fila
-  - [ ] Auditoria (quem, quando, o que mudou)
-  - [ ] Aviso ao admin após X horas sem revisão (nunca libera sozinho)
-- [ ] Testes, documentação e conferência final
+- [x] Chaves próprias (geradas e revogáveis no painel), consultas de leitura e avisos automáticos
+- [x] Tela "API e revisão" no painel, com documentação
+- [x] Fila de revisão: treino/dieta gerado pela IA só chega ao aluno após aprovação; aprovar, pedir ajustes, editar itens; auditoria; aviso após X horas
+- [ ] Conferir no painel real (login do admin): gerar chave, cadastrar endereço de avisos e enviar um treino da IA para a fila
+- [ ] Fora da fila por enquanto: treino/dieta importado de arquivo e planos criados pelo assistente de IA do coach (conexão MCP)
+- [ ] Perguntar ao aluno os equipamentos disponíveis (hoje o campo vai vazio no perfil enviado ao revisor)

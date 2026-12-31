@@ -5,7 +5,7 @@ import { SiteTenantProvider, useSiteTenant } from "@/hooks/use-site-tenant";
 import { SiteAdminSidebar } from "@/components/site-admin/SiteAdminSidebar";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { Link as LinkIcon, BriefcaseBusiness, Receipt } from "lucide-react";
+import { Link as LinkIcon, BriefcaseBusiness, Receipt, KeyRound } from "lucide-react";
 
 const mobileItems = [
   { to: "/site/admin/dashboard", label: "Resumo", icon: Home },
@@ -38,6 +38,11 @@ const boxMobileItems = [
   { to: "/site/admin/box/turmas", label: "Turmas", icon: Users },
   { to: "/site/admin/box/programacao", label: "Programação WOD", icon: Timer },
   { to: "/site/admin/box/resultados", label: "Resultados", icon: ListOrdered },
+];
+
+// Só o perfil da plataforma (alphateam) tem a área da API e da revisão de planos
+const plataformaMobileItems = [
+  { to: "/site/admin/api", label: "API e revisão", icon: KeyRound },
 ];
 
 const Inner = () => {
@@ -130,7 +135,7 @@ const Inner = () => {
         {mobileOpen && (
           <div className="md:hidden border-b border-white/10 bg-black/95 backdrop-blur">
             <nav className="grid grid-cols-2 gap-1 p-2">
-              {[...mobileItems, ...((tenant as any)?.vertical === "fight" ? fightMobileItems : []), ...((tenant as any)?.vertical === "crossfit" ? boxMobileItems : [])].map((item) => {
+              {[...mobileItems, ...(tenant?.slug === "alphateam" ? plataformaMobileItems : []), ...((tenant as any)?.vertical === "fight" ? fightMobileItems : []), ...((tenant as any)?.vertical === "crossfit" ? boxMobileItems : [])].map((item) => {
                 const active = location.pathname === item.to || (item.to !== "/site/admin/alunos/novo" && location.pathname.startsWith(item.to));
                 const Icon = item.icon;
                 return (

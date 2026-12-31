@@ -6,6 +6,7 @@ import {
   ChevronLeft, ChevronRight, Video, ShieldCheck, Crown, HeartPulse, BookOpen,
   Link as LinkIcon, Timer, ListOrdered, BriefcaseBusiness,
 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { Logo } from "@/components/Logo";
@@ -71,6 +72,7 @@ export const SiteAdminSidebar = () => {
     ...(tenant?.slug === "alphateam" ? [
       { to: "/site/admin/coaches", label: "Coaches parceiros", icon: ShieldCheck, section: "Negócio" },
       { to: "/site/admin/vips", label: "VIPs", icon: Crown, section: "Negócio" },
+      { to: "/site/admin/api", label: "API e revisão", icon: KeyRound, section: "Negócio" },
 
     ] : []),
     ...(vertical === "fight" ? [

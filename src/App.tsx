@@ -100,6 +100,7 @@ import SiteAdminMeuPerfil from "./pages/site-admin/MeuPerfil";
 import SiteAdminSuporte from "./pages/site-admin/Suporte";
 import SiteAdminPlanos from "./pages/site-admin/Planos";
 import SiteAdminIntegracaoIA from "./pages/site-admin/IntegracaoIA";
+import SiteAdminApiExterna from "./pages/site-admin/ApiExterna";
 import SiteAdminCoaches from "./pages/site-admin/Coaches";
 import SiteAdminVips from "./pages/site-admin/Vips";
 import { Calendar as CalendarIcon, Palette, Wallet } from "lucide-react";
@@ -290,6 +291,7 @@ const App = () => (
               <Route path="minha-conta" element={<SiteAdminMinhaConta />} />
               <Route path="meu-perfil" element={<SiteAdminMeuPerfil />} />
               <Route path="integracao-ia" element={<SiteAdminIntegracaoIA />} />
+              <Route path="api" element={<SiteAdminApiExterna />} />
               <Route path="coaches" element={<SiteAdminCoaches />} />
               <Route path="vips" element={<SiteAdminVips />} />
 

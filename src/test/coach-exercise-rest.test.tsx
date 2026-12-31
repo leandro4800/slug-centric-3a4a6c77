@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ exercises: [] as any[], inserts: [] as any[], profile: { objetivo: "hipertrofia" } as any }));
+const db = vi.hoisted(() => ({ exercises: [] as any[], inserts: [] as any[], profile: { objetivo: "hipertrofia" } as any, revisaoAtiva: false, enviados: [] as any[] }));
 const tenant = { id: "tenant", nome: "Coach", vertical: "personal" };
 vi.mock("@/contexts/BrandingProvider", () => ({ useBranding: () => ({ tenant }) }));
 vi.mock("@/hooks/use-site-tenant", () => ({ useSiteTenant: () => ({ tenant: null }) }));
@@ -20,6 +20,11 @@ vi.mock("@/components/admin/TecnicaAvancadaPicker", () => ({
 vi.mock("@/lib/exerciseLink", () => ({ resolveExercicioIds: async () => new Map(), linkIdPara: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   functions: { invoke: async () => ({ data: { skipped: true }, error: null }) },
+  rpc: async (nome: string, args: any) => {
+    if (nome === "revisao_planos_ativa") return { data: db.revisaoAtiva, error: null };
+    if (nome === "enviar_treino_para_revisao") { db.enviados.push(args); return { data: "revisao-1", error: null }; }
+    return { data: null, error: null };
+  },
   from: (table: string) => {
     let operation = "select";
     let payload: any;
@@ -59,6 +64,8 @@ describe("descanso definido pelo coach por exercício", () => {
   beforeEach(() => {
     localStorage.clear();
     db.inserts = [];
+    db.revisaoAtiva = false;
+    db.enviados = [];
     db.profile = { objetivo: "hipertrofia", frequencia_semanal: 4 };
     db.exercises = [
       { dia_semana: "Treino A", ordem: 0, exercicio: "Supino", series: "3", repeticoes: "10", tempo_descanso_segundos: 60 },
@@ -101,5 +108,44 @@ describe("descanso definido pelo coach por exercício", () => {
     const reopened = await screen.findAllByLabelText("Descanso (segundos)");
     expect(reopened[0]).toHaveValue(45);
     expect(reopened[1]).toHaveValue(120);
+  });
+  const rascunho = (geradoPorIA: boolean) => {
+    db.exercises = [];
+    localStorage.setItem("montar-treino-draft:tenant:student", JSON.stringify({
+      exercicios: [{ dia_semana: "Treino A", ordem: 0, exercicio: "Supino", series: "3", repeticoes: "10", tempo_descanso_segundos: 60 }],
+      cardio: "", divisaoCustom: ["Treino A"], geradoPorIA,
+    }));
+  };
+
+  it("com revisão ligada, treino gerado pela IA vai para a fila e não chega ao aluno", async () => {
+    db.revisaoAtiva = true;
+    rascunho(true);
+    render(<AdminMontarTreino />);
+    await screen.findAllByLabelText("Descanso (segundos)");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar e enviar" }));
+    await waitFor(() => expect(db.enviados).toHaveLength(1));
+    expect(db.enviados[0]).toMatchObject({ _tenant: "tenant", _aluno: "student" });
+    expect(db.enviados[0]._exercicios.map((e: any) => e.exercicio)).toEqual(["Supino"]);
+    expect(db.enviados[0]._exercicios[0]).not.toHaveProperty("status");
+    expect(db.inserts).toHaveLength(0);
+  });
+
+  it("treino montado à mão continua indo direto para o aluno, mesmo com revisão ligada", async () => {
+    db.revisaoAtiva = true;
+    rascunho(false);
+    render(<AdminMontarTreino />);
+    await screen.findAllByLabelText("Descanso (segundos)");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar e enviar" }));
+    await waitFor(() => expect(db.inserts).toHaveLength(1));
+    expect(db.enviados).toHaveLength(0);
+  });
+
+  it("sem revisão ligada, treino gerado pela IA é salvo como antes", async () => {
+    rascunho(true);
+    render(<AdminMontarTreino />);
+    await screen.findAllByLabelText("Descanso (segundos)");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar e enviar" }));
+    await waitFor(() => expect(db.inserts).toHaveLength(1));
+    expect(db.enviados).toHaveLength(0);
   });
 });
