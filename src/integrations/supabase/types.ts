@@ -648,35 +648,56 @@ export type Database = {
         Row: {
           created_at: string
           criada_por: string | null
+          escopos: string[]
           hash_chave: string
           id: string
           nome: string
           prefixo: string
           revogada_em: string | null
+          tenant_id: string | null
           ultimo_uso_em: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           criada_por?: string | null
+          escopos?: string[]
           hash_chave: string
           id?: string
           nome: string
           prefixo: string
           revogada_em?: string | null
+          tenant_id?: string | null
           ultimo_uso_em?: string | null
         }
         Update: {
           created_at?: string
           criada_por?: string | null
+          escopos?: string[]
           hash_chave?: string
           id?: string
           nome?: string
           prefixo?: string
           revogada_em?: string | null
+          tenant_id?: string | null
           ultimo_uso_em?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "api_chaves_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_chaves_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_coach_dashboard_kpis"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
       }
       api_webhook_entregas: {
         Row: {
@@ -735,6 +756,7 @@ export type Database = {
           id: string
           nome: string
           segredo: string
+          tenant_id: string | null
           updated_at: string
           url: string
         }
@@ -747,6 +769,7 @@ export type Database = {
           id?: string
           nome: string
           segredo: string
+          tenant_id?: string | null
           updated_at?: string
           url: string
         }
@@ -758,10 +781,26 @@ export type Database = {
           id?: string
           nome?: string
           segredo?: string
+          tenant_id?: string | null
           updated_at?: string
           url?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "api_webhooks_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_webhooks_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_coach_dashboard_kpis"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
       }
       assinatura_eventos: {
         Row: {
@@ -4120,6 +4159,125 @@ export type Database = {
           },
         ]
       }
+      planos_revisao: {
+        Row: {
+          aluno_id: string
+          aprovado_em: string | null
+          avisado_atraso_em: string | null
+          conteudo: Json | null
+          created_at: string
+          criado_por: string | null
+          dieta_id: string | null
+          id: string
+          observacoes_revisor: string | null
+          revisado_em: string | null
+          revisado_por: string | null
+          status: string
+          tenant_id: string
+          tipo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aluno_id: string
+          aprovado_em?: string | null
+          avisado_atraso_em?: string | null
+          conteudo?: Json | null
+          created_at?: string
+          criado_por?: string | null
+          dieta_id?: string | null
+          id?: string
+          observacoes_revisor?: string | null
+          revisado_em?: string | null
+          revisado_por?: string | null
+          status?: string
+          tenant_id: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          aluno_id?: string
+          aprovado_em?: string | null
+          avisado_atraso_em?: string | null
+          conteudo?: Json | null
+          created_at?: string
+          criado_por?: string | null
+          dieta_id?: string | null
+          id?: string
+          observacoes_revisor?: string | null
+          revisado_em?: string | null
+          revisado_por?: string | null
+          status?: string
+          tenant_id?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planos_revisao_dieta_id_fkey"
+            columns: ["dieta_id"]
+            isOneToOne: false
+            referencedRelation: "dietas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planos_revisao_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planos_revisao_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_coach_dashboard_kpis"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
+      }
+      planos_revisao_auditoria: {
+        Row: {
+          acao: string
+          autor_id: string | null
+          autor_nome: string | null
+          autor_tipo: string
+          created_at: string
+          detalhes: NonNullable<Json>
+          id: string
+          revisao_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          autor_id?: string | null
+          autor_nome?: string | null
+          autor_tipo: string
+          created_at?: string
+          detalhes?: NonNullable<Json>
+          id?: string
+          revisao_id: string
+        }
+        Update: {
+          acao?: string
+          autor_id?: string | null
+          autor_nome?: string | null
+          autor_tipo?: string
+          created_at?: string
+          detalhes?: NonNullable<Json>
+          id?: string
+          revisao_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planos_revisao_auditoria_revisao_id_fkey"
+            columns: ["revisao_id"]
+            isOneToOne: false
+            referencedRelation: "planos_revisao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profissionais: {
         Row: {
           bio: string | null
@@ -4525,6 +4683,43 @@ export type Database = {
           usa_tecnicas_avancadas?: boolean | null
         }
         Relationships: []
+      }
+      revisao_config: {
+        Row: {
+          ativa: boolean
+          horas_aviso: number
+          tenant_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativa?: boolean
+          horas_aviso?: number
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          ativa?: boolean
+          horas_aviso?: number
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "revisao_config_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "revisao_config_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: true
+            referencedRelation: "v_coach_dashboard_kpis"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
       }
       saques: {
         Row: {
@@ -5663,7 +5858,7 @@ export type Database = {
     }
     Functions: {
       api_enfileirar_evento: {
-        Args: { p_dados: Json; p_evento: string }
+        Args: { p_dados: Json; p_evento: string; p_tenant: string }
         Returns: undefined
       }
       api_v1_cadastros_serie: {
@@ -5779,6 +5974,16 @@ export type Database = {
       encerrar_sessoes_treino_invalidas_aluno: {
         Args: { _aluno: string }
         Returns: number
+      }
+      enviar_treino_para_revisao: {
+        Args: {
+          _aluno: string
+          _cardio?: string
+          _exercicios: Json
+          _modalidade?: string
+          _tenant: string
+        }
+        Returns: string
       }
       gerar_alertas_assistente: { Args: { p_tenant?: string }; Returns: number }
       get_community_members: {
@@ -5927,6 +6132,10 @@ export type Database = {
         }[]
       }
       redeem_voucher: { Args: { _code: string }; Returns: Json }
+      registrar_dieta_para_revisao: {
+        Args: { _criado_por: string; _dieta: string }
+        Returns: string
+      }
       registrar_sessao_treino: {
         Args: {
           _data?: string
@@ -5934,6 +6143,56 @@ export type Database = {
           _duracao_min?: number
           _exercicios_total?: number
           _tenant_id: string
+        }
+        Returns: Json
+      }
+      revisao_aprovar: {
+        Args: {
+          _autor_id: string
+          _autor_nome: string
+          _autor_tipo: string
+          _id: string
+          _observacoes?: string
+          _tenant: string
+        }
+        Returns: Json
+      }
+      revisao_avisar_atrasos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      revisao_avisar_fila: {
+        Args: {
+          _evento: string
+          _revisao: Omit<
+            Database["public"]["Tables"]["planos_revisao"]["Row"],
+            Database["public"]["Tables"]["planos_revisao"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
+      revisao_editar_item: {
+        Args: {
+          _autor_id: string
+          _autor_nome: string
+          _autor_tipo: string
+          _campos: Json
+          _id: string
+          _item: string
+          _remover: boolean
+          _tenant: string
+        }
+        Returns: Json
+      }
+      revisao_planos_ativa: { Args: { _tenant: string }; Returns: boolean }
+      revisao_solicitar_ajustes: {
+        Args: {
+          _autor_id: string
+          _autor_nome: string
+          _autor_tipo: string
+          _id: string
+          _observacoes: string
+          _tenant: string
         }
         Returns: Json
       }
