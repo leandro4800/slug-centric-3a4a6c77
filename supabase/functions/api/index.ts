@@ -2,7 +2,7 @@
 // Autenticação: chave própria do app (Authorization: Bearer ac_live_... ou X-API-Key).
 // A chave é conferida pelo código embaralhado guardado em api_chaves; nenhuma chave
 // do banco sai daqui. Contagens pedem o escopo "leitura"; a fila de revisão pede "revisao".
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.105.1";
 import { z } from "npm:zod@3.23.8";
 import {
   chavePode, extrairChave, filtrarCampos, hashChave, idadeEmAnos, parsePeriodo, resolverRota,

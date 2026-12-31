@@ -1,5 +1,5 @@
 // Envio assinado dos avisos (Standard Webhooks). Usado pela fila e pelo teste do painel.
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.105.1";
 import { Webhook } from "npm:standardwebhooks@1.0.0";
 import { validarUrlWebhook } from "./api-externa.ts";
 

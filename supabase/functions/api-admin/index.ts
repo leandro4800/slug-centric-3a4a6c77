@@ -1,8 +1,8 @@
 // Gestão da API externa pelo painel: chaves, avisos automáticos e fila de revisão.
 // Só o administrador da plataforma usa (JWT conferido aqui + has_role no banco com o
 // cliente do próprio usuário). A chave de serviço só é usada depois dessa conferência.
-import { createClient } from "npm:@supabase/supabase-js@2.57.2";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { createClient } from "npm:@supabase/supabase-js@2.105.1";
+import { corsHeaders } from "npm:@supabase/supabase-js@2.105.1/cors";
 import { z } from "npm:zod@3.23.8";
 import {
   ESCOPOS, EVENTOS_WEBHOOK, gerarChave, hashChave, prefixoVisivel, validarUrlWebhook,
