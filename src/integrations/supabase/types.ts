@@ -3354,6 +3354,37 @@ export type Database = {
           },
         ]
       }
+      instagram_meta_requests: {
+        Row: {
+          confirmation_code: string | null
+          created_at: string
+          id: string
+          ig_user_id: string
+          kind: string
+          status: string
+          tenant_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          confirmation_code?: string | null
+          created_at?: string
+          id?: string
+          ig_user_id: string
+          kind: string
+          status: string
+          tenant_ids?: string[]
+        }
+        Update: {
+          confirmation_code?: string | null
+          created_at?: string
+          id?: string
+          ig_user_id?: string
+          kind?: string
+          status?: string
+          tenant_ids?: string[]
+        }
+        Relationships: []
+      }
       inteligencia_clinica: {
         Row: {
           biomarcador_codigo: string
@@ -4854,6 +4885,7 @@ export type Database = {
           asaas_wallet_id: string | null
           created_at: string
           instagram_access_token: string | null
+          instagram_auth_flow: string | null
           instagram_business_account_id: string | null
           instagram_token_expires_at: string | null
           mcp_token: string
@@ -4869,6 +4901,7 @@ export type Database = {
           asaas_wallet_id?: string | null
           created_at?: string
           instagram_access_token?: string | null
+          instagram_auth_flow?: string | null
           instagram_business_account_id?: string | null
           instagram_token_expires_at?: string | null
           mcp_token?: string
@@ -4883,6 +4916,7 @@ export type Database = {
           asaas_wallet_id?: string | null
           created_at?: string
           instagram_access_token?: string | null
+          instagram_auth_flow?: string | null
           instagram_business_account_id?: string | null
           instagram_token_expires_at?: string | null
           mcp_token?: string
