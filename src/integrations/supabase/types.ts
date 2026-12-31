@@ -644,6 +644,125 @@ export type Database = {
           },
         ]
       }
+      api_chaves: {
+        Row: {
+          created_at: string
+          criada_por: string | null
+          hash_chave: string
+          id: string
+          nome: string
+          prefixo: string
+          revogada_em: string | null
+          ultimo_uso_em: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          criada_por?: string | null
+          hash_chave: string
+          id?: string
+          nome: string
+          prefixo: string
+          revogada_em?: string | null
+          ultimo_uso_em?: string | null
+        }
+        Update: {
+          created_at?: string
+          criada_por?: string | null
+          hash_chave?: string
+          id?: string
+          nome?: string
+          prefixo?: string
+          revogada_em?: string | null
+          ultimo_uso_em?: string | null
+        }
+        Relationships: []
+      }
+      api_webhook_entregas: {
+        Row: {
+          created_at: string
+          entregue_em: string | null
+          erro: string | null
+          evento: string
+          http_status: number | null
+          id: string
+          payload: NonNullable<Json>
+          status: string
+          tentativas: number
+          webhook_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entregue_em?: string | null
+          erro?: string | null
+          evento: string
+          http_status?: number | null
+          id?: string
+          payload: NonNullable<Json>
+          status?: string
+          tentativas?: number
+          webhook_id: string
+        }
+        Update: {
+          created_at?: string
+          entregue_em?: string | null
+          erro?: string | null
+          evento?: string
+          http_status?: number | null
+          id?: string
+          payload?: NonNullable<Json>
+          status?: string
+          tentativas?: number
+          webhook_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_webhook_entregas_webhook_id_fkey"
+            columns: ["webhook_id"]
+            isOneToOne: false
+            referencedRelation: "api_webhooks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_webhooks: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          criado_por: string | null
+          eventos: string[]
+          id: string
+          nome: string
+          segredo: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          eventos: string[]
+          id?: string
+          nome: string
+          segredo: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          eventos?: string[]
+          id?: string
+          nome?: string
+          segredo?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: []
+      }
       assinatura_eventos: {
         Row: {
           aluno_id: string
@@ -5543,6 +5662,28 @@ export type Database = {
       }
     }
     Functions: {
+      api_enfileirar_evento: {
+        Args: { p_dados: Json; p_evento: string }
+        Returns: undefined
+      }
+      api_v1_cadastros_serie: {
+        Args: {
+          p_agrupar?: string
+          p_fim: string
+          p_inicio: string
+          p_tenant: string
+        }
+        Returns: Json
+      }
+      api_v1_metricas: {
+        Args: {
+          p_dias_ativo?: number
+          p_fim: string
+          p_inicio: string
+          p_tenant: string
+        }
+        Returns: Json
+      }
       assistente_financeiro_mes: {
         Args: { p_mes: string; p_tenant: string }
         Returns: {
