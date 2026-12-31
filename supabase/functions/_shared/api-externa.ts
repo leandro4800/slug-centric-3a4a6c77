@@ -244,3 +244,6 @@ export function idadeEmAnos(nascimento: string | null | undefined, agora = new D
   if (hm < m || (hm === m && hd < d)) idade--;
   return idade >= 0 && idade < 130 ? idade : null;
 }
+
+/** Limite de chamadas por chave, por minuto. Passou disso, a API responde 429 até o minuto virar. */
+export const LIMITE_POR_MINUTO = 60;

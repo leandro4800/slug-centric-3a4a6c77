@@ -770,6 +770,33 @@ export type Database = {
           },
         ]
       }
+      api_uso: {
+        Row: {
+          chave_id: string
+          minuto: string
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          chave_id: string
+          minuto: string
+          total?: number
+        }
+        Update: {
+          chave_id?: string
+          minuto?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_uso_chave_id_fkey"
+            columns: ["chave_id"]
+            isOneToOne: false
+            referencedRelation: "api_chaves"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       api_webhook_entregas: {
         Row: {
           created_at: string
@@ -5928,6 +5955,10 @@ export type Database = {
       }
     }
     Functions: {
+      api_contar_uso: {
+        Args: { p_chave: string; p_limite: number }
+        Returns: Json
+      }
       api_enfileirar_evento: {
         Args: { p_dados: Json; p_evento: string; p_tenant: string }
         Returns: undefined

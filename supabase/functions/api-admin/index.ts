@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.105.1";
 import { corsHeaders } from "npm:@supabase/supabase-js@2.105.1/cors";
 import { z } from "npm:zod@3.23.8";
 import {
-  ESCOPOS, EVENTOS_WEBHOOK, gerarChave, hashChave, prefixoVisivel, validarUrlWebhook,
+  ESCOPOS, EVENTOS_WEBHOOK, LIMITE_POR_MINUTO, gerarChave, hashChave, prefixoVisivel, validarUrlWebhook,
 } from "../_shared/api-externa.ts";
 import { enviarEntrega } from "../_shared/api-webhook-envio.ts";
 
@@ -18,8 +18,9 @@ const Body = z.discriminatedUnion("acao", [
   z.object({
     acao: z.literal("criar_chave"), tenant_id: uuid,
     nome: z.string().trim().min(2).max(60),
-    escopos: z.array(z.enum(ESCOPOS)).min(1).max(2),
+    escopos: z.array(z.enum(ESCOPOS)).min(1).max(ESCOPOS.length),
   }),
+  z.object({ acao: z.literal("alterar_escopos"), id: uuid, escopos: z.array(z.enum(ESCOPOS)).min(1).max(ESCOPOS.length) }),
   z.object({ acao: z.literal("revogar_chave"), id: uuid }),
   z.object({
     acao: z.literal("criar_webhook"), tenant_id: uuid,
@@ -75,7 +76,7 @@ Deno.serve(async (req) => {
     }
 
     if (b.acao === "estado") {
-      const [chaves, webhooks, config, fila] = await Promise.all([
+      const [chaves, webhooks, config, fila, acoes] = await Promise.all([
         admin.from("api_chaves").select("id, nome, prefixo, escopos, created_at, ultimo_uso_em, revogada_em")
           .eq("tenant_id", b.tenant_id).order("created_at", { ascending: false }),
         admin.from("api_webhooks").select("id, nome, url, eventos, ativo, tenant_id, created_at")
@@ -85,6 +86,9 @@ Deno.serve(async (req) => {
           .select("id, tipo, status, aluno_id, created_at, revisado_por, revisado_em, observacoes_revisor, avisado_atraso_em")
           .eq("tenant_id", b.tenant_id).neq("status", "substituido")
           .order("created_at", { ascending: false }).limit(30),
+        admin.from("api_auditoria")
+          .select("id, acao, alvo_tipo, alvo_id, autor_nome, antes, depois, destrutiva, resultado, created_at")
+          .eq("tenant_id", b.tenant_id).order("created_at", { ascending: false }).limit(50),
       ]);
       const hookIds = (webhooks.data ?? []).map((w: any) => w.id);
       const filaIds = (fila.data ?? []).map((f: any) => f.id);
@@ -105,7 +109,9 @@ Deno.serve(async (req) => {
       const nomes = new Map((perfis.data ?? []).map((p: any) => [p.id, primeiroNome(p.nome_completo)]));
       return json({
         base_url: `${url}/functions/v1/api/v1`,
+        limite_por_minuto: LIMITE_POR_MINUTO,
         chaves: chaves.data ?? [],
+        acoes: acoes.data ?? [],
         webhooks: (webhooks.data ?? []).map((w: any) => ({ ...w, todos_coaches: w.tenant_id === null })),
         entregas: entregas.data ?? [],
         revisao: config.data ?? { ativa: false, horas_aviso: 24 },
@@ -125,6 +131,14 @@ Deno.serve(async (req) => {
       if (error) throw error;
       // A chave completa só aparece nesta resposta; depois disso não há como recuperá-la.
       return json({ id: data.id, chave });
+    }
+
+    if (b.acao === "alterar_escopos") {
+      const { data, error } = await admin.from("api_chaves").update({ escopos: [...new Set(b.escopos)] })
+        .eq("id", b.id).is("revogada_em", null).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ error: "Chave não encontrada ou já revogada." }, 404);
+      return json({ ok: true });
     }
 
     if (b.acao === "revogar_chave") {

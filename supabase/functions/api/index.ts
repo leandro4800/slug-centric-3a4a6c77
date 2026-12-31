@@ -1,26 +1,17 @@
 // API externa do Alpha Coach (v1) para agentes como o Muse.
 // Autenticação: chave própria do app (Authorization: Bearer ac_live_... ou X-API-Key).
 // A chave é conferida pelo código embaralhado guardado em api_chaves; nenhuma chave
-// do banco sai daqui. Contagens pedem o escopo "leitura"; a fila de revisão pede "revisao".
+// do banco sai daqui. Permissões por chave: "leitura", "revisao" e "admin" (ver ROTAS).
+// Cada chave tem um limite de chamadas por minuto.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.105.1";
 import { z } from "npm:zod@3.23.8";
 import {
-  chavePode, extrairChave, filtrarCampos, hashChave, idadeEmAnos, parsePeriodo, resolverRota,
+  LIMITE_POR_MINUTO, ROTAS, chavePode, churnPct, extrairChave, filtrarCampos, hashChave, idadeEmAnos, parsePeriodo, resolverRota,
   type Periodo,
 } from "../_shared/api-externa.ts";
 import { analisarRestricoes, aplicarFiltroRestricoes } from "../_shared/restricoes.ts";
-
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-api-key, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
-const erro = (status: number, codigo: string, mensagem: string, extra: Record<string, unknown> = {}) =>
-  json({ erro: { codigo, mensagem, ...extra } }, status);
-
-type Chave = { id: string; nome: string; tenant_id: string | null; escopos: string[] };
+import { rotaDeGestao } from "./gestao.ts";
+import { brl, cors, erro, ErroApi, json, type Chave } from "./http.ts";
 
 const primeiroNome = (n?: string | null) => (n ?? "").trim().split(/\s+/)[0] || "Aluno";
 const lista = (v: unknown): string[] =>
@@ -152,6 +143,11 @@ const CorpoItemDieta = z.object({
   descricao_ia: z.string().trim().max(6000),
 }).partial().strict();
 
+const CorpoLote = z.object({
+  itens: z.array(z.object({ item_id: z.string().uuid() }).passthrough()).max(50).optional(),
+  remover: z.array(z.string().uuid()).max(50).optional(),
+}).strict();
+
 const ERROS_REVISAO: Record<string, [number, string]> = {
   nao_encontrado: [404, "Plano não encontrado."],
   item_nao_encontrado: [404, "Item não encontrado neste plano."],
@@ -189,11 +185,22 @@ Deno.serve(async (req) => {
       .is("revogada_em", null)
       .maybeSingle<Chave>();
     if (!chave) return erro(401, "chave_invalida", "Chave inválida ou revogada.");
-    await admin.from("api_chaves").update({ ultimo_uso_em: new Date().toISOString() }).eq("id", chave.id);
+
+    // Limite por chave (também registra o último uso).
+    const { data: uso, error: usoErr } = await admin.rpc("api_contar_uso", { p_chave: chave.id, p_limite: LIMITE_POR_MINUTO });
+    if (usoErr) throw usoErr;
+    if (uso && uso.permitido === false) {
+      return erro(429, "limite_excedido",
+        `Limite de ${LIMITE_POR_MINUTO} chamadas por minuto atingido. Tente de novo em ${uso.aguarde_segundos} segundos.`,
+        { limite_por_minuto: LIMITE_POR_MINUTO, aguarde_segundos: uso.aguarde_segundos },
+        { "Retry-After": String(uso.aguarde_segundos) });
+    }
 
     if (!rota) return erro(404, "nao_encontrado", "Endereço ou método não existe nesta API.");
     if (!chavePode(chave.escopos, rota.escopo)) {
-      return erro(403, "sem_permissao", `Esta chave não tem a permissão "${rota.escopo}".`);
+      return erro(403, "sem_permissao", `Esta chave não tem a permissão "${rota.escopo}".`, {
+        permissao_necessaria: rota.escopo, permissoes_da_chave: chave.escopos,
+      });
     }
 
     const q = url.searchParams;
@@ -202,11 +209,13 @@ Deno.serve(async (req) => {
     if (rota.nome === "indice") {
       return json({
         api: "Alpha Coach", versao: "v1", chave: chave.nome, permissoes: chave.escopos,
-        enderecos: ["/resumo", "/usuarios", "/cadastros", "/alunos/atividade", "/assinaturas", "/planos-gerados", "/revisoes"],
+        limite_por_minuto: LIMITE_POR_MINUTO,
+        enderecos: ROTAS.filter(([, caminho, , escopo]) => caminho && chavePode(chave.escopos, escopo))
+          .map(([metodo, caminho, , escopo]) => ({ metodo, caminho: `/${caminho}`, permissao: escopo })),
       });
     }
 
-    if (["resumo", "usuarios", "cadastros", "atividade", "assinaturas", "planos_gerados"].includes(rota.nome)) {
+    if (["resumo", "metricas", "cadastros", "atividade", "assinaturas", "planos_gerados"].includes(rota.nome)) {
       const alvo = await tenantDaConsulta(admin, chave, q.get("coach"));
       if ("erro" in alvo) return erro(400, "coach_invalido", alvo.erro!);
       const periodo = parsePeriodo(q.get("inicio"), q.get("fim"));
@@ -217,7 +226,28 @@ Deno.serve(async (req) => {
       const m = await metricas(admin, alvo.tenant ?? null, periodo, dias);
       const base = { coach: alvo.escopo, periodo: { inicio: periodo.inicio, fim: periodo.fim } };
 
-      if (rota.nome === "usuarios") return json({ coach: alvo.escopo, ...m.usuarios });
+      if (rota.nome === "metricas") {
+        const { data: fin, error } = await admin.rpc("api_v1_financeiro", {
+          p_tenant: alvo.tenant ?? null, p_inicio: periodo.inicioTs, p_fim: periodo.fimTs,
+        });
+        if (error) throw error;
+        const a = m.assinaturas;
+        return json({
+          ...base,
+          cadastros: m.cadastros,
+          alunos: { total: m.usuarios.alunos, ...m.atividade },
+          receita: {
+            pagamentos: fin.pagamentos,
+            bruta_centavos: fin.receita_bruta_centavos, bruta: brl(fin.receita_bruta_centavos),
+            liquida_centavos: fin.receita_liquida_centavos, liquida: brl(fin.receita_liquida_centavos),
+          },
+          churn: {
+            cancelamentos: a.canceladas_no_periodo, entradas: a.novas_no_periodo, assinaturas_ativas_hoje: a.ativas,
+            percentual: churnPct(a.ativas, a.novas_no_periodo, a.canceladas_no_periodo),
+          },
+          planos_gerados: m.conteudo,
+        });
+      }
       if (rota.nome === "atividade") return json({ coach: alvo.escopo, ...m.atividade });
       if (rota.nome === "assinaturas") return json({ ...base, ...m.assinaturas });
       if (rota.nome === "planos_gerados") return json({ ...base, ...m.conteudo });
@@ -237,8 +267,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ---------- Fila de revisão (sempre no perfil do coach da chave) ----------
+    // ---------- Daqui em diante, sempre no perfil do coach da chave ----------
     if (!chave.tenant_id) return erro(403, "sem_coach", "Esta chave não está ligada a um perfil de coach.");
+    const corpo = req.method === "GET" ? {} : await req.text().then((t) => (t.trim() ? JSON.parse(t) : {})).catch(() => null);
+    if (corpo === null) return erro(400, "json_invalido", "O corpo precisa ser um JSON válido.");
+
+    const gestao = rotaDeGestao(rota.nome);
+    if (gestao) return await gestao({ admin, chave, tenantId: chave.tenant_id, rota, q, corpo });
+
+    // ---------- Fila de revisão ----------
     const autor = { _autor_tipo: "chave_api", _autor_id: chave.id, _autor_nome: `Chave ${chave.nome}` };
 
     if (rota.nome === "revisoes") {
@@ -278,17 +315,15 @@ Deno.serve(async (req) => {
     }
 
     if (rota.nome === "revisao_detalhe") {
-      const d = await detalheRevisao(admin, chave, rota.id);
+      const d = await detalheRevisao(admin, chave, rota.id!);
       return d ? json(d) : erro(404, "nao_encontrado", "Plano não encontrado.");
     }
-
-    const corpo = req.method === "DELETE" ? {} : await req.json().catch(() => ({}));
 
     if (rota.nome === "revisao_aprovar") {
       const p = CorpoAprovar.safeParse(corpo ?? {});
       if (!p.success) return erro(400, "corpo_invalido", "Corpo inválido.", { campos: p.error.flatten() });
       const { data, error } = await admin.rpc("revisao_aprovar", {
-        _id: rota.id, _tenant: chave.tenant_id, ...autor, _observacoes: p.data.observacoes || null,
+        _id: rota.id!, _tenant: chave.tenant_id, ...autor, _observacoes: p.data.observacoes || null,
       });
       if (error) throw error;
       return respostaRevisao(data);
@@ -298,28 +333,28 @@ Deno.serve(async (req) => {
       const p = CorpoAjustes.safeParse(corpo);
       if (!p.success) return erro(400, "corpo_invalido", "Informe as observações (3 a 2000 caracteres).", { campos: p.error.flatten() });
       const { data, error } = await admin.rpc("revisao_solicitar_ajustes", {
-        _id: rota.id, _tenant: chave.tenant_id, ...autor, _observacoes: p.data.observacoes,
+        _id: rota.id!, _tenant: chave.tenant_id, ...autor, _observacoes: p.data.observacoes,
       });
       if (error) throw error;
       return respostaRevisao(data);
     }
 
-    // editar ou remover item
+    // editar ou remover itens (um por vez ou em lote)
     const { data: rev } = await admin.from("planos_revisao").select("tipo, aluno_id, tenant_id")
-      .eq("id", rota.id).eq("tenant_id", chave.tenant_id).maybeSingle();
+      .eq("id", rota.id!).eq("tenant_id", chave.tenant_id).maybeSingle();
     if (!rev) return erro(404, "nao_encontrado", "Plano não encontrado.");
 
-    let campos: Record<string, unknown> = {};
-    if (rota.nome === "revisao_item_editar") {
+    let analise: Awaited<ReturnType<typeof restricoesDoAluno>> | null = null;
+    // Confere os campos de um item; devolve os campos limpos ou a resposta de erro.
+    const conferirItem = async (bruto: unknown): Promise<Record<string, unknown> | Response> => {
       const esquema = rev.tipo === "treino" ? CorpoItemTreino : CorpoItemDieta;
-      const p = esquema.safeParse(corpo);
+      const p = esquema.safeParse(bruto);
       if (!p.success) return erro(400, "corpo_invalido", "Campos inválidos para este tipo de plano.", { campos: p.error.flatten() });
-      campos = filtrarCampos(rev.tipo, p.data);
+      const campos = filtrarCampos(rev.tipo, p.data);
       if (Object.keys(campos).length === 0) return erro(400, "sem_campos", "Nenhum campo editável foi enviado.");
-
       // Trava clínica: o revisor não pode colocar exercício contraindicado para as lesões do aluno.
       if (rev.tipo === "treino" && typeof campos.exercicio === "string") {
-        const analise = await restricoesDoAluno(admin, rev.aluno_id, rev.tenant_id);
+        analise ??= await restricoesDoAluno(admin, rev.aluno_id, rev.tenant_id);
         const { bloqueados } = aplicarFiltroRestricoes({ dias: [{ dia: "", exercicios: [{ nome: campos.exercicio }] }] }, analise);
         if (bloqueados.length > 0) {
           return erro(422, "exercicio_contraindicado", `${bloqueados[0].motivo}. Sugestão segura: ${bloqueados[0].substituto}.`, {
@@ -327,15 +362,52 @@ Deno.serve(async (req) => {
           });
         }
       }
+      return campos;
+    };
+    const aplicar = async (itemId: string, campos: Record<string, unknown>, remover: boolean) => {
+      const { data, error } = await admin.rpc("revisao_editar_item", {
+        _id: rota.id!, _tenant: chave.tenant_id, _item: itemId, _campos: campos, _remover: remover, ...autor,
+      });
+      if (error) throw error;
+      return data as any;
+    };
+
+    if (rota.nome === "revisao_editar") {
+      const p = CorpoLote.safeParse(corpo);
+      if (!p.success) return erro(400, "corpo_invalido", 'Envie "itens" (cada um com item_id e os campos a mudar) e/ou "remover" (lista de item_id).', { campos: p.error.flatten() });
+      const itens = p.data.itens ?? [], remover = p.data.remover ?? [];
+      if (itens.length + remover.length === 0) return erro(400, "sem_campos", "Nenhuma alteração foi enviada.");
+      // Confere tudo antes de aplicar qualquer coisa.
+      const prontos: { itemId: string; campos: Record<string, unknown> }[] = [];
+      for (const { item_id, ...resto } of itens) {
+        const c = await conferirItem(resto);
+        if (c instanceof Response) {
+          const corpoErro = await c.json();
+          return json({ erro: { ...corpoErro.erro, item_id, aplicados: 0 } }, c.status);
+        }
+        prontos.push({ itemId: item_id, campos: c });
+      }
+      const aplicados: unknown[] = [];
+      for (const passo of [...prontos.map((x) => ({ ...x, remover: false })), ...remover.map((itemId) => ({ itemId, campos: {}, remover: true }))]) {
+        const data = await aplicar(passo.itemId, passo.campos, passo.remover);
+        if (data?.erro) {
+          const [status, msg] = ERROS_REVISAO[data.erro] ?? [400, "Não foi possível concluir."];
+          return erro(status, data.erro, msg, { item_id: passo.itemId, aplicados: aplicados.length, itens_aplicados: aplicados });
+        }
+        aplicados.push(passo.remover ? { item_id: passo.itemId, removido: true } : data.item ?? { item_id: passo.itemId });
+      }
+      return json({ id: rota.id, aplicados: aplicados.length, itens: aplicados });
     }
 
-    const { data, error } = await admin.rpc("revisao_editar_item", {
-      _id: rota.id, _tenant: chave.tenant_id, _item: rota.itemId, _campos: campos,
-      _remover: rota.nome === "revisao_item_remover", ...autor,
-    });
-    if (error) throw error;
-    return respostaRevisao(data);
+    let campos: Record<string, unknown> = {};
+    if (rota.nome === "revisao_item_editar") {
+      const c = await conferirItem(corpo);
+      if (c instanceof Response) return c;
+      campos = c;
+    }
+    return respostaRevisao(await aplicar(rota.itemId!, campos, rota.nome === "revisao_item_remover"));
   } catch (e) {
+    if (e instanceof ErroApi) return erro(e.status, e.codigo, e.message, e.extra);
     console.error("[api] erro", e);
     return erro(500, "erro_interno", "Erro interno. Tente novamente.");
   }
