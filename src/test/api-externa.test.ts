@@ -106,3 +106,18 @@ describe("endereço dos avisos", () => {
     expect(validarUrlWebhook("nada")).not.toBeNull();
   });
 });
+
+describe("API ampliada — regras de segurança", () => {
+  it("admin não inclui leitura ou revisão implicitamente", () => {
+    expect(chavePode(["admin"], "leitura")).toBe(false);
+    expect(chavePode(["admin"], "revisao")).toBe(false);
+    expect(chavePode(["admin"], "admin")).toBe(true);
+  });
+  it("listas só exigem leitura; dados pessoais e todas as escritas exigem admin", () => {
+    for (const path of ["/planos", "/usuarios", "/assinaturas/lista", "/metricas"]) expect(resolverRota("GET", path)?.escopo).toBe("leitura");
+    for (const [method, path] of [["POST", "/planos"], ["PATCH", `/planos/${ID}`], ["GET", `/usuarios/${ID}`], ["DELETE", `/usuarios/${ID}`], ["POST", `/assinaturas/${ID}/cancelar`], ["POST", "/notificacoes"]]) {
+      expect(resolverRota(method, path)?.escopo).toBe("admin");
+    }
+    expect(resolverRota("PATCH", `/revisoes/${ID}`)?.escopo).toBe("revisao");
+  });
+});

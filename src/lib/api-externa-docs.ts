@@ -250,9 +250,9 @@ export const ENDERECOS: EnderecoDoc[] = [
   },
   {
     metodo: "GET", caminho: "/metricas", titulo: "Métricas do período", permissao: "leitura",
-    descricao: "Cadastros, alunos ativos, receita paga (bruta e líquida), churn e conteúdo gerado. Receita vem de pagamentos pagos, não do preço do catálogo. Ativos concluíram treino na janela dias. Churn = cancelamentos ÷ base de assinaturas no início (estimada por ativas hoje − entradas + saídas); se não há base, percentual=null.",
+    descricao: "Cadastros, alunos ativos, receita paga (bruta e líquida), churn e conteúdo gerado. Receita vem de pagamentos pagos, não do preço do catálogo. Ativos concluíram treino na janela dias. Churn = cancelamentos ÷ base de assinaturas no início (cadastros anteriores ao início que estavam ativos ou foram cancelados depois do início); se não há base, percentual=null.",
     parametros: [COACH, ...PERIODO, { nome: "dias", descricao: "Janela de atividade de treino (1 a 365, padrão 30)." }],
-    resposta: `{ "coach": "coach_da_chave", "periodo": { "inicio": "2026-12-02", "fim": "2026-12-31" }, "cadastros": { "total": 4, "alunos": 4 }, "alunos": { "total": 30, "dias": 30, "ativos": 12, "inativos": 18 }, "receita": { "pagamentos": 2, "bruta_centavos": 3980, "bruta": "R$ 39,80", "liquida_centavos": 3662, "liquida": "R$ 36,62" }, "churn": { "cancelamentos": 1, "entradas": 4, "assinaturas_ativas_hoje": 30, "percentual": 3.7 }, "planos_gerados": { "treinos_gerados": 9, "dietas_geradas": 2 } }`,
+    resposta: `{ "coach": "coach_da_chave", "periodo": { "inicio": "2026-12-02", "fim": "2026-12-31" }, "cadastros": { "total": 4, "alunos": 4 }, "alunos": { "total": 30, "dias": 30, "ativos": 12, "inativos": 18 }, "receita": { "pagamentos": 2, "bruta_centavos": 3980, "bruta": "R$ 39,80", "liquida_centavos": 3662, "liquida": "R$ 36,62" }, "churn": { "cancelamentos": 1, "base_inicio": 27, "percentual": 3.7 }, "planos_gerados": { "treinos_gerados": 9, "dietas_geradas": 2 } }`,
   },
   {
     metodo: "POST", caminho: "/notificacoes", titulo: "Enviar aviso no app", permissao: "admin",

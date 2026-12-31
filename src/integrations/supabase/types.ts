@@ -5981,6 +5981,10 @@ export type Database = {
         }
         Returns: Json
       }
+      api_v1_churn: {
+        Args: { p_fim: string; p_inicio: string; p_tenant: string }
+        Returns: Json
+      }
       api_v1_financeiro: {
         Args: { p_fim: string; p_inicio: string; p_tenant: string }
         Returns: Json

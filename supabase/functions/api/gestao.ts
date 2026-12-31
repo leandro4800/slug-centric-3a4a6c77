@@ -47,7 +47,8 @@ async function comAuditoria<T>(ctx: Ctx, reg: Registro, fn: () => Promise<{ resp
     const fim: Record<string, unknown> = { resultado: "ok" };
     if (r.alvo_id) fim.alvo_id = r.alvo_id;
     if (r.depois !== undefined) fim.depois = r.depois;
-    await ctx.admin.from("api_auditoria").update(fim).eq("id", linha.id);
+    const { error: fimErr } = await ctx.admin.from("api_auditoria").update(fim).eq("id", linha.id);
+    if (fimErr) throw fimErr;
     return r.resposta;
   } catch (e) {
     await ctx.admin.from("api_auditoria").update({
@@ -240,6 +241,8 @@ const assinaturaPublica = (a: any, plano: any) => {
 
 async function usuarioDetalhe(ctx: Ctx) {
   const u = await carregarUsuario(ctx, ctx.rota.id!);
+  const { data: proprio } = await ctx.admin.from("perfis").select("id").eq("id", u.id).eq("tenant_id", ctx.tenantId).maybeSingle();
+  if (!proprio) throw new ErroApi(403, "outro_coach", "Os dados pessoais deste usuário pertencem a outro coach.");
   const [{ data: pf }, { data: pt }, { data: an }, { data: ass }] = await Promise.all([
     ctx.admin.from("perfis").select("telefone, data_nascimento, sexo, onboarding_completo, primeiro_acesso_em").eq("id", u.id).maybeSingle(),
     ctx.admin.from("perfis_treino").select("idade, sexo, peso_kg, altura_cm, bf_pct, objetivo, frequencia_semanal, tempo_treino, lesoes, limitacoes")
@@ -290,6 +293,11 @@ async function usuarioEditar(ctx: Ctx) {
   if (Object.keys(b).length === 0) throw new ErroApi(400, "sem_campos", "Envie ao menos um campo: nome, telefone, data_nascimento, sexo, objetivo ou status.");
   const u = await carregarUsuario(ctx, ctx.rota.id!);
   exigirAluno(u);
+  if (b.data_nascimento && (idadeEmAnos(b.data_nascimento) === null || new Date(b.data_nascimento + "T00:00:00Z").toISOString().slice(0, 10) !== b.data_nascimento)) {
+    throw new ErroApi(400, "data_invalida", "Informe uma data de nascimento válida, não futura.");
+  }
+  const { data: proprio } = await ctx.admin.from("perfis").select("id").eq("id", u.id).eq("tenant_id", ctx.tenantId).maybeSingle();
+  if (!proprio) throw new ErroApi(403, "outro_coach", "Os dados pessoais deste usuário pertencem a outro coach.");
   const [{ data: pf }, { data: pt }] = await Promise.all([
     ctx.admin.from("perfis").select("nome_completo, telefone, data_nascimento, sexo").eq("id", u.id).maybeSingle(),
     ctx.admin.from("perfis_treino").select("id, objetivo, tenant_id").eq("aluno_id", u.id).maybeSingle(),
@@ -372,10 +380,10 @@ async function usuarioExcluir(ctx: Ctx) {
       const { error } = await ctx.admin.from("perfis").update({ tenant_id: null, onboarding_completo: false }).eq("id", u.id).eq("tenant_id", ctx.tenantId);
       if (error) throw error;
     } else {
-      await ctx.admin.from("perfis").delete().eq("id", u.id);
-      await ctx.admin.from("alunos").delete().eq("id", u.id);
       const { error } = await (ctx.admin.auth as any).admin.deleteUser(u.id);
       if (error) throw error;
+      const { error: perfilErr } = await ctx.admin.from("perfis").delete().eq("id", u.id);
+      if (perfilErr) throw perfilErr;
     }
     return { resposta: { id: u.id, excluido: true, conta_removida: !outros } };
   });
@@ -488,7 +496,7 @@ async function notificacaoEnviar(ctx: Ctx) {
     todos: z.literal(true).optional(),
   }).strict(), ctx.corpo);
   if (!!b.usuario_id === !!b.todos) throw new ErroApi(400, "destino_invalido", 'Informe "usuario_id" (um aluno) ou "todos": true, nunca os dois.');
-  if (b.usuario_id) await carregarUsuario(ctx, b.usuario_id);
+  if (b.usuario_id) exigirAluno(await carregarUsuario(ctx, b.usuario_id));
 
   const resposta = await comAuditoria(ctx, {
     acao: "aviso.enviado", alvo_tipo: b.usuario_id ? "usuario" : "todos_os_alunos", alvo_id: b.usuario_id ?? null,

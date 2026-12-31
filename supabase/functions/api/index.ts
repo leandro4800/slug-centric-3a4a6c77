@@ -6,7 +6,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.105.1";
 import { z } from "npm:zod@3.23.8";
 import {
-  LIMITE_POR_MINUTO, ROTAS, chavePode, churnPct, extrairChave, filtrarCampos, hashChave, idadeEmAnos, parsePeriodo, resolverRota,
+  LIMITE_POR_MINUTO, ROTAS, chavePode, extrairChave, filtrarCampos, hashChave, idadeEmAnos, parsePeriodo, resolverRota,
   type Periodo,
 } from "../_shared/api-externa.ts";
 import { analisarRestricoes, aplicarFiltroRestricoes } from "../_shared/restricoes.ts";
@@ -231,7 +231,10 @@ Deno.serve(async (req) => {
           p_tenant: alvo.tenant ?? null, p_inicio: periodo.inicioTs, p_fim: periodo.fimTs,
         });
         if (error) throw error;
-        const a = m.assinaturas;
+        const { data: churn, error: churnErr } = await admin.rpc("api_v1_churn", {
+          p_tenant: alvo.tenant ?? null, p_inicio: periodo.inicioTs, p_fim: periodo.fimTs,
+        });
+        if (churnErr) throw churnErr;
         return json({
           ...base,
           cadastros: m.cadastros,
@@ -241,10 +244,7 @@ Deno.serve(async (req) => {
             bruta_centavos: fin.receita_bruta_centavos, bruta: brl(fin.receita_bruta_centavos),
             liquida_centavos: fin.receita_liquida_centavos, liquida: brl(fin.receita_liquida_centavos),
           },
-          churn: {
-            cancelamentos: a.canceladas_no_periodo, entradas: a.novas_no_periodo, assinaturas_ativas_hoje: a.ativas,
-            percentual: churnPct(a.ativas, a.novas_no_periodo, a.canceladas_no_periodo),
-          },
+          churn,
           planos_gerados: m.conteudo,
         });
       }
