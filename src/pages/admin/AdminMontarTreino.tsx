@@ -1022,7 +1022,15 @@ const AdminMontarTreino = () => {
         };
       });
 
-      if (revisaoAtiva && geradoPorIA && !manualExercicios) {
+      // Confere de novo na hora de salvar: se não der para saber se a revisão está ligada,
+      // o treino da IA não segue para o aluno.
+      let exigeRevisao = false;
+      if (geradoPorIA && !manualExercicios) {
+        const { data: ativa, error: ativaErr } = await (supabase as any).rpc("revisao_planos_ativa", { _tenant: tenant.id });
+        if (ativaErr) throw new Error("Não foi possível conferir a revisão de planos. Tente salvar de novo.");
+        exigeRevisao = ativa === true;
+      }
+      if (exigeRevisao) {
         // O treino atual do aluno fica como está; o novo só entra depois da aprovação.
         const { error: revErr } = await (supabase as any).rpc("enviar_treino_para_revisao", {
           _tenant: tenant.id,
