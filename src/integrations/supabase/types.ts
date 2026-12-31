@@ -644,6 +644,77 @@ export type Database = {
           },
         ]
       }
+      api_auditoria: {
+        Row: {
+          acao: string
+          alvo_id: string | null
+          alvo_tipo: string
+          antes: Json | null
+          autor_nome: string
+          chave_id: string | null
+          created_at: string
+          depois: Json | null
+          destrutiva: boolean
+          erro: string | null
+          id: string
+          resultado: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          alvo_id?: string | null
+          alvo_tipo: string
+          antes?: Json | null
+          autor_nome: string
+          chave_id?: string | null
+          created_at?: string
+          depois?: Json | null
+          destrutiva?: boolean
+          erro?: string | null
+          id?: string
+          resultado?: string
+          tenant_id: string
+        }
+        Update: {
+          acao?: string
+          alvo_id?: string | null
+          alvo_tipo?: string
+          antes?: Json | null
+          autor_nome?: string
+          chave_id?: string | null
+          created_at?: string
+          depois?: Json | null
+          destrutiva?: boolean
+          erro?: string | null
+          id?: string
+          resultado?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_auditoria_chave_id_fkey"
+            columns: ["chave_id"]
+            isOneToOne: false
+            referencedRelation: "api_chaves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_auditoria_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_auditoria_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_coach_dashboard_kpis"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
+      }
       api_chaves: {
         Row: {
           created_at: string
@@ -5861,6 +5932,15 @@ export type Database = {
         Args: { p_dados: Json; p_evento: string; p_tenant: string }
         Returns: undefined
       }
+      api_enviar_aviso: {
+        Args: {
+          p_mensagem: string
+          p_tenant: string
+          p_titulo: string
+          p_usuario: string
+        }
+        Returns: Json
+      }
       api_v1_cadastros_serie: {
         Args: {
           p_agrupar?: string
@@ -5870,12 +5950,28 @@ export type Database = {
         }
         Returns: Json
       }
+      api_v1_financeiro: {
+        Args: { p_fim: string; p_inicio: string; p_tenant: string }
+        Returns: Json
+      }
       api_v1_metricas: {
         Args: {
           p_dias_ativo?: number
           p_fim: string
           p_inicio: string
           p_tenant: string
+        }
+        Returns: Json
+      }
+      api_v1_usuarios: {
+        Args: {
+          p_busca?: string
+          p_id?: string
+          p_limite?: number
+          p_offset?: number
+          p_status?: string
+          p_tenant: string
+          p_tipo?: string
         }
         Returns: Json
       }

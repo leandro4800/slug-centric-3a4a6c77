@@ -2,7 +2,7 @@
 // este arquivo nos testes e na tela de documentação, então nada aqui pode divergir.
 
 export const PREFIXO_CHAVE = "ac_live_";
-export const ESCOPOS = ["leitura", "revisao"] as const;
+export const ESCOPOS = ["leitura", "revisao", "admin"] as const;
 export type Escopo = (typeof ESCOPOS)[number];
 
 export const EVENTOS_WEBHOOK = [
@@ -44,48 +44,137 @@ export function extrairChave(headers: { get(name: string): string | null }): str
   return chave.startsWith(PREFIXO_CHAVE) && chave.length === PREFIXO_CHAVE.length + 40 ? chave : null;
 }
 
-export type Rota =
-  | { nome: "indice" | "resumo" | "usuarios" | "cadastros" | "atividade" | "assinaturas" | "planos_gerados" | "revisoes"; escopo: Escopo }
-  | { nome: "revisao_detalhe" | "revisao_aprovar" | "revisao_ajustes"; escopo: Escopo; id: string }
-  | { nome: "revisao_item_editar" | "revisao_item_remover"; escopo: Escopo; id: string; itemId: string };
+export type Rota = { nome: string; escopo: Escopo | null; id?: string; itemId?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ehUuid = (s: string) => UUID.test(s);
 
 /**
- * Decide a rota e o que a chave precisa poder fazer.
- * Contagens pedem "leitura"; tudo da fila de revisão (inclusive ler, porque traz
- * dados de saúde do aluno) pede "revisao". `caminho` já vem sem o prefixo /v1.
+ * Todas as rotas da API e o que a chave precisa poder fazer em cada uma.
+ * "leitura": contagens e listas. "revisao": tudo da fila de planos (inclusive ler,
+ * porque traz dados de saúde do aluno). "admin": toda escrita em planos, alunos,
+ * assinaturas e avisos, e o detalhe do aluno (que também traz dados de saúde).
  */
+export const ROTAS: readonly (readonly [metodo: string, caminho: string, nome: string, escopo: Escopo | null])[] = [
+  ["GET", "", "indice", null],
+  ["GET", "resumo", "resumo", "leitura"],
+  ["GET", "metricas", "metricas", "leitura"],
+  ["GET", "cadastros", "cadastros", "leitura"],
+  ["GET", "alunos/atividade", "atividade", "leitura"],
+  ["GET", "assinaturas", "assinaturas", "leitura"],
+  ["GET", "planos-gerados", "planos_gerados", "leitura"],
+  ["GET", "planos", "planos", "leitura"],
+  ["POST", "planos", "plano_criar", "admin"],
+  ["PATCH", "planos/:id", "plano_editar", "admin"],
+  ["GET", "usuarios", "usuarios", "leitura"],
+  ["GET", "usuarios/:id", "usuario_detalhe", "admin"],
+  ["PATCH", "usuarios/:id", "usuario_editar", "admin"],
+  ["POST", "usuarios/:id/desativar", "usuario_desativar", "admin"],
+  ["POST", "usuarios/:id/reativar", "usuario_reativar", "admin"],
+  ["DELETE", "usuarios/:id", "usuario_excluir", "admin"],
+  ["GET", "assinaturas/lista", "assinaturas_lista", "leitura"],
+  ["POST", "assinaturas/:id/cancelar", "assinatura_cancelar", "admin"],
+  ["POST", "assinaturas/:id/estender", "assinatura_estender", "admin"],
+  ["GET", "revisoes", "revisoes", "revisao"],
+  ["GET", "revisoes/:id", "revisao_detalhe", "revisao"],
+  ["PATCH", "revisoes/:id", "revisao_editar", "revisao"],
+  ["POST", "revisoes/:id/aprovar", "revisao_aprovar", "revisao"],
+  ["POST", "revisoes/:id/solicitar-ajustes", "revisao_ajustes", "revisao"],
+  ["PATCH", "revisoes/:id/itens/:itemId", "revisao_item_editar", "revisao"],
+  ["DELETE", "revisoes/:id/itens/:itemId", "revisao_item_remover", "revisao"],
+  ["POST", "notificacoes", "notificacao_enviar", "admin"],
+  ["GET", "auditoria", "auditoria", "admin"],
+];
+
+/** Decide a rota. `caminho` já vem sem o prefixo /v1; ids precisam ser UUID. */
 export function resolverRota(metodo: string, caminho: string): Rota | null {
   const p = caminho.replace(/\/+$/, "").split("/").filter(Boolean);
   const m = metodo.toUpperCase();
-  if (m === "GET") {
-    if (p.length === 0) return { nome: "indice", escopo: "leitura" };
-    if (p.length === 1) {
-      const simples: Record<string, Rota["nome"]> = {
-        resumo: "resumo", usuarios: "usuarios", cadastros: "cadastros",
-        assinaturas: "assinaturas", "planos-gerados": "planos_gerados",
-      };
-      if (simples[p[0]]) return { nome: simples[p[0]] as "resumo", escopo: "leitura" };
-      if (p[0] === "revisoes") return { nome: "revisoes", escopo: "revisao" };
-    }
-    if (p.length === 2 && p[0] === "alunos" && p[1] === "atividade") return { nome: "atividade", escopo: "leitura" };
-    if (p.length === 2 && p[0] === "revisoes" && ehUuid(p[1])) return { nome: "revisao_detalhe", escopo: "revisao", id: p[1] };
-    return null;
-  }
-  if (p[0] !== "revisoes" || !p[1] || !ehUuid(p[1])) return null;
-  if (m === "POST" && p.length === 3 && p[2] === "aprovar") return { nome: "revisao_aprovar", escopo: "revisao", id: p[1] };
-  if (m === "POST" && p.length === 3 && p[2] === "solicitar-ajustes") return { nome: "revisao_ajustes", escopo: "revisao", id: p[1] };
-  if (p.length === 4 && p[2] === "itens" && ehUuid(p[3])) {
-    if (m === "PATCH") return { nome: "revisao_item_editar", escopo: "revisao", id: p[1], itemId: p[3] };
-    if (m === "DELETE") return { nome: "revisao_item_remover", escopo: "revisao", id: p[1], itemId: p[3] };
+  for (const [met, molde, nome, escopo] of ROTAS) {
+    if (met !== m) continue;
+    const partes = molde.split("/").filter(Boolean);
+    if (partes.length !== p.length) continue;
+    const rota: Rota = { nome, escopo };
+    const bate = partes.every((parte, i) => {
+      if (!parte.startsWith(":")) return parte === p[i];
+      if (!ehUuid(p[i])) return false;
+      rota[parte.slice(1) as "id" | "itemId"] = p[i];
+      return true;
+    });
+    if (bate) return rota;
   }
   return null;
 }
 
-export const chavePode = (escopos: readonly string[] | null | undefined, necessario: Escopo) =>
-  Array.isArray(escopos) && escopos.includes(necessario);
+/** Sem permissão exigida (só o índice), qualquer chave válida passa. */
+export const chavePode = (escopos: readonly string[] | null | undefined, necessario: Escopo | null) =>
+  Array.isArray(escopos) && (necessario === null || escopos.includes(necessario));
+
+/**
+ * Ações destrutivas só rodam com a palavra de confirmação no corpo:
+ * { "confirmacao": "EXCLUIR" }. Sem ela nada é alterado.
+ */
+export const CONFIRMACOES = {
+  excluir_usuario: "EXCLUIR",
+  cancelar_assinatura: "CANCELAR",
+  alterar_preco: "ALTERAR PRECO",
+} as const;
+export type AcaoDestrutiva = keyof typeof CONFIRMACOES;
+export const confirmacaoValida = (acao: AcaoDestrutiva, corpo: unknown) =>
+  !!corpo && typeof corpo === "object" && (corpo as Record<string, unknown>).confirmacao === CONFIRMACOES[acao];
+
+/** Mudar preço ou período de cobrança de um plano é a parte que exige confirmação. */
+export const mudaCobranca = (
+  atual: { preco_centavos: number; intervalo: string },
+  novo: { preco_centavos?: number; periodo?: string },
+) =>
+  (novo.preco_centavos !== undefined && novo.preco_centavos !== atual.preco_centavos) ||
+  (novo.periodo !== undefined && novo.periodo !== atual.intervalo);
+
+export const PERIODOS_PLANO = ["mensal", "trimestral", "semestral", "anual"] as const;
+/** Cobrança no cartão: mesma regra do cadastro de planos do painel (taxa de 2,99% repassada ao aluno). */
+export const TAXA_ALUNO_PCT = 2.99;
+export const valorCobradoNoCartao = (precoCentavos: number) => Math.round(precoCentavos * (1 + TAXA_ALUNO_PCT / 100));
+export const INTERVALO_COBRANCA: Record<string, { interval: "month" | "year"; interval_count: number }> = {
+  mensal: { interval: "month", interval_count: 1 },
+  trimestral: { interval: "month", interval_count: 3 },
+  semestral: { interval: "month", interval_count: 6 },
+  anual: { interval: "year", interval_count: 1 },
+};
+
+/** Benefícios ficam guardados como texto do plano, um por linha. */
+export const beneficiosDoTexto = (descricao: string | null | undefined): string[] =>
+  (descricao ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+export const textoDosBeneficios = (beneficios: readonly string[]) =>
+  beneficios.map((b) => b.trim()).filter(Boolean).join("\n");
+
+/** Mesmos valores do seletor de objetivo do app (src/lib/training-goals.ts). */
+export const OBJETIVOS_TREINO = ["hipertrofia", "cutting", "manutencao", "forca"] as const;
+
+export const MAX_POR_PAGINA = 100;
+export function parsePaginacao(pagina?: string | null, porPagina?: string | null) {
+  const pg = pagina ? Number(pagina) : 1;
+  const pp = porPagina ? Number(porPagina) : 50;
+  if (!Number.isInteger(pg) || pg < 1 || pg > 10000) return { erro: "Use pagina a partir de 1." };
+  if (!Number.isInteger(pp) || pp < 1 || pp > MAX_POR_PAGINA) return { erro: `Use por_pagina entre 1 e ${MAX_POR_PAGINA}.` };
+  return { pagina: pg, porPagina: pp, offset: (pg - 1) * pp };
+}
+
+/**
+ * Churn do período: cancelamentos ÷ assinaturas ativas no início.
+ * A base do início é reconstruída a partir das ativas de hoje (ativas − entradas + saídas).
+ */
+export function churnPct(ativasHoje: number, entradas: number, saidas: number): number | null {
+  const base = ativasHoje - entradas + saidas;
+  if (base <= 0) return null;
+  return Math.round((saidas / base) * 1000) / 10;
+}
+
+/** Nova data de vencimento ao estender: conta a partir do vencimento atual, ou de agora se já passou. */
+export function novoVencimento(atual: string | null | undefined, dias: number, agora = new Date()): string {
+  const base = atual && new Date(atual).getTime() > agora.getTime() ? new Date(atual) : agora;
+  return new Date(base.getTime() + dias * 86400_000).toISOString();
+}
 
 /** Um plano só pode ser aprovado, devolvido ou editado enquanto está na fila. */
 export const STATUS_NA_FILA = ["aguardando_revisao", "ajustes_solicitados"] as const;

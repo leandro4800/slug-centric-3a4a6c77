@@ -7,3 +7,8 @@
 - [ ] Conferir no painel real (login do admin): gerar chave, cadastrar endereço de avisos e enviar um treino da IA para a fila
 - [ ] Fora da fila por enquanto: treino/dieta importado de arquivo e planos criados pelo assistente de IA do coach (conexão MCP)
 - [ ] Perguntar ao aluno os equipamentos disponíveis (hoje o campo vai vazio no perfil enviado ao revisor)
+
+## API ampliada para o Muse (permissão admin)
+- [ ] Planos, alunos, assinaturas, métricas e avisos pela API, com auditoria e confirmação nas ações destrutivas
+- [ ] Limite de 60 chamadas por minuto por chave (confirmado pelo usuário)
+- [ ] Tela de chaves com escolha de permissões (leitura, revisão, admin) e documentação atualizada
